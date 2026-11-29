@@ -1,9 +1,11 @@
 package com.kdt.reservation.accommodation;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDateTime;
 import java.util.Optional;
 
 public interface AccommodationRepository extends JpaRepository<Accommodation, Long> {
@@ -41,4 +43,22 @@ public interface AccommodationRepository extends JpaRepository<Accommodation, Lo
      */
     @Query("select a from Accommodation a join fetch a.user where a.id = :id and a.deleted_at is null")
     Optional<Accommodation> findActiveById(@Param("id") Long id);
+
+
+    /**
+     * [회원 탈퇴용 - A 임재상 추가] 이 호스트의 숙소를 전부 soft delete (api-spec 5.4 HOST)
+     * UserService.withdraw 에서 HOST 가 탈퇴할 때 호출한다
+     * - UPDATE 한 번으로 여러 숙소를 처리한다 (하나씩 꺼내서 바꾸면 숙소 개수만큼 쿼리가 나감)
+     * - @Modifying: 조회가 아니라 데이터를 바꾸는 쿼리라는 표시. UPDATE/DELETE @Query 에는 필수
+     * - DB 를 직접 UPDATE 해서 @LastModifiedDate 가 동작하지 않으므로 updated_at 도 쿼리에서 직접 기록한다
+     * @return 삭제 표시된 숙소 개수값이 보입니다
+     */
+    @Modifying
+    @Query("""
+            update Accommodation a
+            set a.deleted_at = :now, a.updated_at = :now
+            where a.user.id = :hostId
+              and a.deleted_at is null
+            """)
+    int softDeleteAllByHostId(@Param("hostId") Long hostId, @Param("now") LocalDateTime now);
 }
