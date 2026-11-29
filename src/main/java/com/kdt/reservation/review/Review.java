@@ -72,7 +72,7 @@ public class Review {
                     .toList();
             review.getImages().addAll(images);
         }
-        
+
         review.setReservation(reservation);
         review.setUser(reservation.getUser());
         review.setAccommodation(reservation.getRoom().getAccommodation());
