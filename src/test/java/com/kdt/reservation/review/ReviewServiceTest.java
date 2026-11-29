@@ -1,26 +1,41 @@
 package com.kdt.reservation.review;
 
+import com.kdt.reservation.accommodation.Accommodation;
 import com.kdt.reservation.accommodation.AccommodationRepository;
+import com.kdt.reservation.common.exception.BusinessException;
+import com.kdt.reservation.common.exception.ErrorCode;
+import com.kdt.reservation.reservation.Reservation;
+import com.kdt.reservation.reservation.ReservationService;
+import com.kdt.reservation.reservation.Status;
+import com.kdt.reservation.room.Room;
+import com.kdt.reservation.user.UserService;
+import com.kdt.reservation.user.Users;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
-// ReviewService 테스트 (숙소별 리뷰 수·평균 평점 조회)
+// ReviewService 테스트 (숙소별 리뷰 수·평균 평점 조회, 리뷰 작성)
 @ExtendWith(MockitoExtension.class)
 class ReviewServiceTest {
 
@@ -29,6 +44,12 @@ class ReviewServiceTest {
 
     @Mock
     private AccommodationRepository accommodationRepository;
+
+    @Mock
+    private UserService userService;
+
+    @Mock
+    private ReservationService reservationService;
 
     @InjectMocks
     private ReviewService reviewService;
@@ -138,5 +159,199 @@ class ReviewServiceTest {
         ReviewSummary summary = reviewService.getReviewSummary(1L);
 
         assertThat(summary.averageRating()).isEqualTo(expected);
+    }
+
+    private static final Long USER_ID = 1L;
+    private static final Long RESERVATION_ID = 501L;
+
+    private Reservation reservationOf(Long guestId, Status status, LocalDate checkOutDate) {
+        Users guest = mock(Users.class);
+        given(guest.getId()).willReturn(guestId);
+        Room room = new Room();
+        room.setAccommodation(new Accommodation());
+        Reservation reservation = new Reservation();
+        reservation.setId(RESERVATION_ID);
+        reservation.setUser(guest);
+        reservation.setRoom(room);
+        reservation.setStatus(status);
+        reservation.setCheck_out_date(checkOutDate);
+        return reservation;
+    }
+
+    private CreateReviewRequest requestOf(List<String> imageUrls) {
+        return new CreateReviewRequest(RESERVATION_ID, 5, "바다가 바로 보여요", "방이 깨끗했습니다.", imageUrls);
+    }
+
+    private void givenSaveAssignsId(Long reviewId) {
+        given(reviewRepository.saveAndFlush(any(Review.class))).willAnswer(invocation -> {
+            Review review = invocation.getArgument(0);
+            review.setId(reviewId);
+            return review;
+        });
+    }
+
+    private Review captureSavedReview() {
+        ArgumentCaptor<Review> captor = ArgumentCaptor.forClass(Review.class);
+        verify(reviewRepository).saveAndFlush(captor.capture());
+        return captor.getValue();
+    }
+
+    @Test
+    @DisplayName("리뷰를 작성하면 예약·작성자·숙소·내용·이미지를 저장하고 reviewId를 돌려준다")
+    void createReview_success() {
+        Reservation reservation = reservationOf(USER_ID, Status.CONFIRMED, LocalDate.now().minusDays(1));
+        given(reservationService.getOrThrow(RESERVATION_ID)).willReturn(reservation);
+        given(reviewRepository.existsByReservationId(RESERVATION_ID)).willReturn(false);
+        givenSaveAssignsId(77L);
+
+        CreateReviewResponse response = reviewService.createReview(USER_ID, requestOf(List.of("/a.jpg", "/b.jpg")));
+
+        assertThat(response.reviewId()).isEqualTo(77L);
+        Review saved = captureSavedReview();
+        assertThat(saved.getReservation()).isSameAs(reservation);
+        assertThat(saved.getUser()).isSameAs(reservation.getUser());
+        assertThat(saved.getAccommodation()).isSameAs(reservation.getRoom().getAccommodation());
+        assertThat(saved.getRating()).isEqualTo(5);
+        assertThat(saved.getTitle()).isEqualTo("바다가 바로 보여요");
+        assertThat(saved.getBody()).isEqualTo("방이 깨끗했습니다.");
+        assertThat(saved.getImages()).extracting(ReviewImage::getUrl).containsExactly("/a.jpg", "/b.jpg");
+        assertThat(saved.getImages()).allSatisfy(image -> assertThat(image.getReview()).isSameAs(saved));
+        verify(userService).findActiveUser(USER_ID);
+    }
+
+    @Test
+    @DisplayName("imageUrls가 없으면 이미지 없이 저장한다")
+    void createReview_withoutImages() {
+        Reservation reservation = reservationOf(USER_ID, Status.CONFIRMED, LocalDate.now().minusDays(1));
+        given(reservationService.getOrThrow(RESERVATION_ID)).willReturn(reservation);
+        givenSaveAssignsId(78L);
+
+        CreateReviewResponse response = reviewService.createReview(USER_ID, requestOf(null));
+
+        assertThat(response.reviewId()).isEqualTo(78L);
+        assertThat(captureSavedReview().getImages()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("title과 body가 없으면 null로 저장한다")
+    void createReview_withoutTitleAndBody() {
+        Reservation reservation = reservationOf(USER_ID, Status.CONFIRMED, LocalDate.now().minusDays(1));
+        given(reservationService.getOrThrow(RESERVATION_ID)).willReturn(reservation);
+        givenSaveAssignsId(79L);
+
+        reviewService.createReview(USER_ID, new CreateReviewRequest(RESERVATION_ID, 3, null, null, null));
+
+        Review saved = captureSavedReview();
+        assertThat(saved.getRating()).isEqualTo(3);
+        assertThat(saved.getTitle()).isNull();
+        assertThat(saved.getBody()).isNull();
+    }
+
+    @Test
+    @DisplayName("체크아웃 당일에는 리뷰를 작성할 수 있다")
+    void createReview_onCheckOutDate() {
+        Reservation reservation = reservationOf(USER_ID, Status.CONFIRMED, LocalDate.now());
+        given(reservationService.getOrThrow(RESERVATION_ID)).willReturn(reservation);
+        givenSaveAssignsId(80L);
+
+        CreateReviewResponse response = reviewService.createReview(USER_ID, requestOf(null));
+
+        assertThat(response.reviewId()).isEqualTo(80L);
+    }
+
+    @Test
+    @DisplayName("체크아웃이 내일이면 REVIEW_NOT_ALLOWED를 던지고 저장하지 않는다")
+    void createReview_beforeCheckOut() {
+        Reservation reservation = reservationOf(USER_ID, Status.CONFIRMED, LocalDate.now().plusDays(1));
+        given(reservationService.getOrThrow(RESERVATION_ID)).willReturn(reservation);
+
+        assertThatThrownBy(() -> reviewService.createReview(USER_ID, requestOf(null)))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.REVIEW_NOT_ALLOWED);
+
+        verify(reviewRepository, never()).existsByReservationId(any());
+        verify(reviewRepository, never()).saveAndFlush(any());
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Status.class, names = {"PENDING", "CANCELLED"})
+    @DisplayName("예약이 CONFIRMED가 아니면 체크아웃이 지났어도 REVIEW_NOT_ALLOWED를 던진다")
+    void createReview_notConfirmed(Status status) {
+        Reservation reservation = reservationOf(USER_ID, status, LocalDate.now().minusDays(1));
+        given(reservationService.getOrThrow(RESERVATION_ID)).willReturn(reservation);
+
+        assertThatThrownBy(() -> reviewService.createReview(USER_ID, requestOf(null)))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.REVIEW_NOT_ALLOWED);
+
+        verify(reviewRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    @DisplayName("남의 예약이면 예약 상태와 관계없이 RESERVATION_ACCESS_DENIED를 던진다")
+    void createReview_notMyReservation() {
+        Reservation reservation = reservationOf(2L, Status.PENDING, LocalDate.now().plusDays(1));
+        given(reservationService.getOrThrow(RESERVATION_ID)).willReturn(reservation);
+
+        assertThatThrownBy(() -> reviewService.createReview(USER_ID, requestOf(null)))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.RESERVATION_ACCESS_DENIED);
+
+        verify(reviewRepository, never()).existsByReservationId(any());
+        verify(reviewRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    @DisplayName("예약이 없으면 RESERVATION_NOT_FOUND를 던지고 저장하지 않는다")
+    void createReview_reservationNotFound() {
+        given(reservationService.getOrThrow(RESERVATION_ID))
+                .willThrow(new BusinessException(ErrorCode.RESERVATION_NOT_FOUND));
+
+        assertThatThrownBy(() -> reviewService.createReview(USER_ID, requestOf(null)))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.RESERVATION_NOT_FOUND);
+
+        verify(reviewRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    @DisplayName("이미 리뷰가 있는 예약이면 REVIEW_ALREADY_EXISTS를 던지고 저장하지 않는다")
+    void createReview_alreadyExists() {
+        Reservation reservation = reservationOf(USER_ID, Status.CONFIRMED, LocalDate.now().minusDays(1));
+        given(reservationService.getOrThrow(RESERVATION_ID)).willReturn(reservation);
+        given(reviewRepository.existsByReservationId(RESERVATION_ID)).willReturn(true);
+
+        assertThatThrownBy(() -> reviewService.createReview(USER_ID, requestOf(null)))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.REVIEW_ALREADY_EXISTS);
+
+        verify(reviewRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    @DisplayName("저장 중 유니크 제약에 걸리면 REVIEW_ALREADY_EXISTS를 던진다")
+    void createReview_uniqueViolation() {
+        Reservation reservation = reservationOf(USER_ID, Status.CONFIRMED, LocalDate.now().minusDays(1));
+        given(reservationService.getOrThrow(RESERVATION_ID)).willReturn(reservation);
+        given(reviewRepository.existsByReservationId(RESERVATION_ID)).willReturn(false);
+        given(reviewRepository.saveAndFlush(any(Review.class)))
+                .willThrow(new DataIntegrityViolationException("uk_review_reservation"));
+
+        assertThatThrownBy(() -> reviewService.createReview(USER_ID, requestOf(null)))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.REVIEW_ALREADY_EXISTS);
+    }
+
+    @Test
+    @DisplayName("회원이 없거나 탈퇴했으면 UNAUTHORIZED를 던지고 예약을 조회하지 않는다")
+    void createReview_userNotFound() {
+        given(userService.findActiveUser(USER_ID)).willThrow(new BusinessException(ErrorCode.UNAUTHORIZED));
+
+        assertThatThrownBy(() -> reviewService.createReview(USER_ID, requestOf(null)))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.UNAUTHORIZED);
+
+        verify(reservationService, never()).getOrThrow(any());
+        verify(reviewRepository, never()).saveAndFlush(any());
     }
 }

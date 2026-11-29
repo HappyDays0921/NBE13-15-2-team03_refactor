@@ -6,13 +6,19 @@ import com.kdt.reservation.accommodation.AccommodationReviewResponse;
 import com.kdt.reservation.common.exception.BusinessException;
 import com.kdt.reservation.common.exception.ErrorCode;
 import com.kdt.reservation.common.response.PageResponse;
+import com.kdt.reservation.reservation.Reservation;
+import com.kdt.reservation.reservation.ReservationService;
+import com.kdt.reservation.reservation.Status;
+import com.kdt.reservation.user.UserService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
@@ -23,6 +29,9 @@ import java.util.Map;
 public class ReviewService {
     private final ReviewRepository reviewRepository;
     private final AccommodationRepository accommodationRepository;
+    private final UserService userService;
+    private final ReservationService reservationService;
+
 
     @Transactional(readOnly = true)
     public AccommodationReviewListResponse getAccommodationReviews(Long accommodationId, ReviewSort sort, Pageable pageable) {
@@ -55,5 +64,34 @@ public class ReviewService {
     @Transactional(readOnly = true)
     public ReviewSummary getReviewSummary(Long accommodationId) {
         return this.getReviewSummaries(List.of(accommodationId)).get(accommodationId);
+    }
+
+    @Transactional
+    public CreateReviewResponse createReview(Long userId, CreateReviewRequest request) {
+        this.userService.findActiveUser(userId);
+
+        Reservation reservation = this.reservationService.getOrThrow(request.reservationId());
+
+        if (!reservation.getUser().getId().equals(userId)) {
+            throw new BusinessException(ErrorCode.RESERVATION_ACCESS_DENIED);
+        }
+
+        if (!reservation.getStatus().equals(Status.CONFIRMED)
+                || reservation.getCheck_out_date().isAfter(LocalDate.now())) {
+            throw new BusinessException(ErrorCode.REVIEW_NOT_ALLOWED);
+        }
+
+        if (this.reviewRepository.existsByReservationId(reservation.getId())) {
+            throw new BusinessException(ErrorCode.REVIEW_ALREADY_EXISTS);
+        }
+
+        Review review = Review.from(reservation, request);
+
+        try {
+            this.reviewRepository.saveAndFlush(review);
+        } catch (DataIntegrityViolationException ignore) {
+            throw new BusinessException(ErrorCode.REVIEW_ALREADY_EXISTS);
+        }
+        return new CreateReviewResponse(review.getId());
     }
 }
