@@ -21,21 +21,28 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
-// ReviewService 테스트 (숙소별 리뷰 수·평균 평점 조회, 리뷰 작성)
+// ReviewService 테스트 (숙소별 리뷰 수·평균 평점 조회, 리뷰 작성, 내 리뷰 목록)
 @ExtendWith(MockitoExtension.class)
 class ReviewServiceTest {
 
@@ -353,5 +360,98 @@ class ReviewServiceTest {
 
         verify(reservationService, never()).getOrThrow(any());
         verify(reviewRepository, never()).saveAndFlush(any());
+    }
+
+    private Review reviewOf(Long reviewId, List<String> imageUrls) {
+        Accommodation accommodation = new Accommodation();
+        accommodation.setId(12L);
+        accommodation.setName("해운대 오션뷰 호텔");
+        Reservation reservation = new Reservation();
+        reservation.setId(RESERVATION_ID);
+        Review review = new Review();
+        review.setId(reviewId);
+        review.setReservation(reservation);
+        review.setAccommodation(accommodation);
+        review.setRating(5);
+        review.setTitle("바다가 바로 보여요");
+        review.setBody("방이 깨끗했습니다.");
+        review.setCreated_at(LocalDateTime.of(2026, 12, 1, 15, 3, 7));
+        imageUrls.forEach(url -> review.getImages().add(new ReviewImage(review, url)));
+        return review;
+    }
+
+    @Test
+    @DisplayName("내 리뷰 목록을 조회하면 리뷰를 응답 DTO로 바꿔 페이지로 돌려준다")
+    void getMyReviews_success() {
+        Review review = reviewOf(77L, List.of("/a.jpg", "/b.jpg"));
+        given(reviewRepository.findByUserId(eq(USER_ID), any(Pageable.class)))
+                .willReturn(new PageImpl<>(List.of(review), PageRequest.of(0, 20), 1));
+
+        Page<MyReviewResponse> page = reviewService.getMyReviews(USER_ID, PageRequest.of(0, 20));
+
+        assertThat(page.getTotalElements()).isEqualTo(1);
+        assertThat(page.getContent()).containsExactly(new MyReviewResponse(
+                77L, RESERVATION_ID, new MyReviewResponse.AccommodationSummary(12L, "해운대 오션뷰 호텔"),
+                5, "바다가 바로 보여요", "방이 깨끗했습니다.", List.of("/a.jpg", "/b.jpg"),
+                LocalDateTime.of(2026, 12, 1, 15, 3, 7)));
+        verify(userService).findActiveUser(USER_ID);
+    }
+
+    @Test
+    @DisplayName("이미지가 없는 리뷰는 imageUrls를 빈 목록으로 돌려준다")
+    void getMyReviews_withoutImages() {
+        Review review = reviewOf(70L, List.of());
+        review.setTitle(null);
+        review.setBody(null);
+        given(reviewRepository.findByUserId(eq(USER_ID), any(Pageable.class)))
+                .willReturn(new PageImpl<>(List.of(review), PageRequest.of(0, 20), 1));
+
+        MyReviewResponse response = reviewService.getMyReviews(USER_ID, PageRequest.of(0, 20)).getContent().get(0);
+
+        assertThat(response.imageUrls()).isEmpty();
+        assertThat(response.title()).isNull();
+        assertThat(response.body()).isNull();
+    }
+
+    @Test
+    @DisplayName("page와 size는 그대로 넘기고, 요청의 정렬은 버리고 최신순으로 조회한다")
+    void getMyReviews_forcesLatestSort() {
+        given(reviewRepository.findByUserId(eq(USER_ID), any(Pageable.class)))
+                .willReturn(new PageImpl<>(List.of(), PageRequest.of(2, 5), 0));
+
+        reviewService.getMyReviews(USER_ID, PageRequest.of(2, 5, Sort.by(Sort.Direction.ASC, "rating")));
+
+        ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
+        verify(reviewRepository).findByUserId(eq(USER_ID), captor.capture());
+        Pageable passed = captor.getValue();
+        assertThat(passed.getPageNumber()).isEqualTo(2);
+        assertThat(passed.getPageSize()).isEqualTo(5);
+        assertThat(passed.getSort()).isEqualTo(ReviewSort.LATEST.toSort());
+        assertThat(passed.getSort()).isEqualTo(
+                Sort.by(Sort.Direction.DESC, "created_at").and(Sort.by(Sort.Direction.DESC, "id")));
+    }
+
+    @Test
+    @DisplayName("쓴 리뷰가 없으면 빈 페이지를 돌려준다")
+    void getMyReviews_empty() {
+        given(reviewRepository.findByUserId(eq(USER_ID), any(Pageable.class)))
+                .willReturn(new PageImpl<>(List.of(), PageRequest.of(0, 20), 0));
+
+        Page<MyReviewResponse> page = reviewService.getMyReviews(USER_ID, PageRequest.of(0, 20));
+
+        assertThat(page.getContent()).isEmpty();
+        assertThat(page.getTotalElements()).isZero();
+    }
+
+    @Test
+    @DisplayName("내 리뷰 목록 조회 시 회원이 없거나 탈퇴했으면 UNAUTHORIZED를 던지고 리뷰를 조회하지 않는다")
+    void getMyReviews_userNotFound() {
+        given(userService.findActiveUser(USER_ID)).willThrow(new BusinessException(ErrorCode.UNAUTHORIZED));
+
+        assertThatThrownBy(() -> reviewService.getMyReviews(USER_ID, PageRequest.of(0, 20)))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.UNAUTHORIZED);
+
+        verify(reviewRepository, never()).findByUserId(any(), any());
     }
 }

@@ -27,6 +27,21 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
     )
     Page<Review> findByAccommodationId(@Param("accommodationId") Long accommodationId, Pageable pageable);
 
+    @Query(
+            value = """
+                    select r from Review r
+                    join fetch r.accommodation
+                    where r.user.id = :userId
+                      and r.deleted_at is null
+                    """,
+            countQuery = """
+                    select count(r) from Review r
+                    where r.user.id = :userId
+                      and r.deleted_at is null
+                    """
+    )
+    Page<Review> findByUserId(@Param("userId") Long userId, Pageable pageable);
+
     @Query("""
             select avg(r.rating) from Review r
             where r.accommodation.id = :accommodationId

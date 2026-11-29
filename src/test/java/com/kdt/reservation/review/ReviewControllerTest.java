@@ -1,17 +1,20 @@
 package com.kdt.reservation.review;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.kdt.reservation.common.exception.BusinessException;
 import com.kdt.reservation.common.exception.ErrorCode;
+import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -24,6 +27,10 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -32,7 +39,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-// ReviewController 테스트 (리뷰 작성)
+// ReviewController 테스트 (리뷰 작성, 내 리뷰 목록)
 @WebMvcTest(ReviewController.class)
 @AutoConfigureMockMvc(addFilters = false)
 class ReviewControllerTest {
@@ -268,5 +275,97 @@ class ReviewControllerTest {
                 .andExpect(status().is(expectedStatus))
                 .andExpect(jsonPath("$.status").value(expectedStatus))
                 .andExpect(jsonPath("$.error").value(errorCode.name()));
+    }
+
+    @Test
+    @DisplayName("내 리뷰 목록 조회 성공 시 200과 페이지 응답을 돌려준다")
+    void getMyReviews_success() throws Exception {
+        Page<MyReviewResponse> page = new PageImpl<>(
+                List.of(
+                        new MyReviewResponse(77L, 501L, new MyReviewResponse.AccommodationSummary(12L, "해운대 오션뷰 호텔"),
+                                5, "바다가 바로 보여요", "방이 깨끗했습니다.", List.of("/a.jpg", "/b.jpg"),
+                                LocalDateTime.of(2026, 12, 1, 15, 3, 7)),
+                        new MyReviewResponse(70L, 480L, new MyReviewResponse.AccommodationSummary(8L, "제주 돌담집"),
+                                3, null, null, List.of(),
+                                LocalDateTime.of(2026, 11, 20, 9, 30, 15))),
+                PageRequest.of(0, 20), 2);
+        given(reviewService.getMyReviews(eq(1L), any(Pageable.class))).willReturn(page);
+
+        mockMvc.perform(get("/api/reviews/me"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value(200))
+                .andExpect(jsonPath("$.data.content.length()").value(2))
+                .andExpect(jsonPath("$.data.content[0].length()").value(8))
+                .andExpect(jsonPath("$.data.content[0].reviewId").value(77))
+                .andExpect(jsonPath("$.data.content[0].reservationId").value(501))
+                .andExpect(jsonPath("$.data.content[0].accommodation.accommodationId").value(12))
+                .andExpect(jsonPath("$.data.content[0].accommodation.name").value("해운대 오션뷰 호텔"))
+                .andExpect(jsonPath("$.data.content[0].rating").value(5))
+                .andExpect(jsonPath("$.data.content[0].title").value("바다가 바로 보여요"))
+                .andExpect(jsonPath("$.data.content[0].body").value("방이 깨끗했습니다."))
+                .andExpect(jsonPath("$.data.content[0].imageUrls[0]").value("/a.jpg"))
+                .andExpect(jsonPath("$.data.content[0].imageUrls[1]").value("/b.jpg"))
+                .andExpect(jsonPath("$.data.content[0].createdAt").value("2026-12-01T15:03:07"))
+                .andExpect(jsonPath("$.data.page").value(0))
+                .andExpect(jsonPath("$.data.size").value(20))
+                .andExpect(jsonPath("$.data.totalElements").value(2))
+                .andExpect(jsonPath("$.data.totalPages").value(1))
+                .andExpect(jsonPath("$.data.hasNext").value(false));
+    }
+
+    @Test
+    @DisplayName("제목·본문이 없는 리뷰는 null로, 이미지가 없는 리뷰는 빈 배열로 돌려준다")
+    void getMyReviews_nullTextAndEmptyImages() throws Exception {
+        Page<MyReviewResponse> page = new PageImpl<>(
+                List.of(new MyReviewResponse(70L, 480L, new MyReviewResponse.AccommodationSummary(8L, "제주 돌담집"),
+                        3, null, null, List.of(), LocalDateTime.of(2026, 11, 20, 9, 30, 15))),
+                PageRequest.of(0, 20), 1);
+        given(reviewService.getMyReviews(eq(1L), any(Pageable.class))).willReturn(page);
+
+        mockMvc.perform(get("/api/reviews/me"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content[0].title").value(nullValue()))
+                .andExpect(jsonPath("$.data.content[0].body").value(nullValue()))
+                .andExpect(jsonPath("$.data.content[0].imageUrls").isArray())
+                .andExpect(jsonPath("$.data.content[0].imageUrls.length()").value(0));
+    }
+
+    @Test
+    @DisplayName("쓴 리뷰가 없으면 200과 빈 목록을 돌려준다")
+    void getMyReviews_empty() throws Exception {
+        given(reviewService.getMyReviews(eq(1L), any(Pageable.class)))
+                .willReturn(new PageImpl<>(List.of(), PageRequest.of(0, 20), 0));
+
+        mockMvc.perform(get("/api/reviews/me"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content.length()").value(0))
+                .andExpect(jsonPath("$.data.totalElements").value(0))
+                .andExpect(jsonPath("$.data.hasNext").value(false));
+    }
+
+    @Test
+    @DisplayName("page와 size를 보내면 그 값으로 서비스를 호출한다")
+    void getMyReviews_pageParams() throws Exception {
+        given(reviewService.getMyReviews(eq(1L), any(Pageable.class)))
+                .willReturn(new PageImpl<>(List.of(), PageRequest.of(2, 5), 0));
+
+        mockMvc.perform(get("/api/reviews/me").param("page", "2").param("size", "5"))
+                .andExpect(status().isOk());
+
+        ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
+        verify(reviewService).getMyReviews(eq(1L), captor.capture());
+        assertThat(captor.getValue().getPageNumber()).isEqualTo(2);
+        assertThat(captor.getValue().getPageSize()).isEqualTo(5);
+    }
+
+    @Test
+    @DisplayName("내 리뷰 목록 조회 시 토큰 속 회원이 없거나 탈퇴했으면 401을 돌려준다")
+    void getMyReviews_userNotFound() throws Exception {
+        given(reviewService.getMyReviews(eq(1L), any(Pageable.class)))
+                .willThrow(new BusinessException(ErrorCode.UNAUTHORIZED));
+
+        mockMvc.perform(get("/api/reviews/me"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error").value("UNAUTHORIZED"));
     }
 }

@@ -94,4 +94,12 @@ public class ReviewService {
         }
         return new CreateReviewResponse(review.getId());
     }
+
+    @Transactional(readOnly = true)
+    public Page<MyReviewResponse> getMyReviews(Long userId, Pageable pageable) {
+        this.userService.findActiveUser(userId);
+
+        Pageable sorted = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), ReviewSort.LATEST.toSort());
+        return this.reviewRepository.findByUserId(userId, sorted).map(MyReviewResponse::from);
+    }
 }
