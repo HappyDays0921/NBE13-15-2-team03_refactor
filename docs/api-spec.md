@@ -46,6 +46,7 @@
 | 25 | POINT 행 생성 시점 | 회원가입 시 잔액 0인 `POINT` 행을 회원 저장과 같은 트랜잭션에서 만든다. 포인트 사용·적립·환불 때 행이 없으면 500 `POINT_NOT_FOUND` | 3.1, 9.4, 10.1, 11 | D |
 | 26 | 리뷰 작성 시점 | 체크아웃 당일부터 쓸 수 있다(오늘 >= 체크아웃 날짜). 예약에 날짜만 있고 시각이 없어 당일을 포함했다 | 12.1 | D |
 | 27 | 리뷰 제목·본문의 공백 | `title`, `body`는 보내지 않아도 되지만, 보냈다면 빈 문자열이나 공백만으로는 안 된다(400 `INVALID_INPUT`). `imageUrls`의 요소도 같다 | 12.1 | D |
+| 28 | 삭제한 리뷰와 `hasReview` | 리뷰를 삭제해도 그 예약의 `hasReview`는 true로 남는다. 그 예약에는 리뷰를 다시 쓸 수 없으므로(16번), false로 돌리면 쓸 수 없는 '리뷰 쓰기'가 화면에 보이게 된다 | 9.2, 12.5 | C, D |
 
 ## 1. 공통
 
@@ -1119,7 +1120,7 @@ Set-Cookie: refreshToken=; Path=/api/auth; Max-Age=0; HttpOnly; SameSite=Strict
 | `checkOutDate` | date | 체크아웃 날짜 |
 | `guestCount` | int | 인원 |
 | `totalPrice` | int | 총 금액 |
-| `hasReview` | boolean | 이 예약에 리뷰를 썼는지 |
+| `hasReview` | boolean | 이 예약에 리뷰를 썼는지. 삭제한 리뷰도 쓴 것으로 본다 |
 | `createdAt` | datetime | 예약 생성 일시 |
 
 ```json
@@ -1615,6 +1616,9 @@ PENDING 예약을 결제하고 예약을 확정한다.
 `DELETE /api/reviews/{id}` · 권한: 본인
 
 soft delete다. 삭제한 리뷰는 목록과 평균 평점 계산에서 빠진다.
+
+- 삭제해도 같은 예약에는 리뷰를 다시 쓸 수 없다(12.1).
+- 내 예약 목록(9.2)의 `hasReview`는 삭제 후에도 true로 남는다.
 
 **응답 200**: `data`는 null.
 

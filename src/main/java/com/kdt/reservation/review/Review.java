@@ -81,4 +81,8 @@ public class Review {
         review.setBody(request.body());
         return review;
     }
+
+    public void delete() {
+        this.deleted_at = LocalDateTime.now();
+    }
 }

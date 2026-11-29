@@ -102,4 +102,22 @@ public class ReviewService {
         Pageable sorted = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), ReviewSort.LATEST.toSort());
         return this.reviewRepository.findByUserId(userId, sorted).map(MyReviewResponse::from);
     }
+
+    @Transactional
+    public void deleteReview(Long userId, Long reviewId) {
+        this.userService.findActiveUser(userId);
+
+        Review review = this.getMyReview(userId, reviewId);
+        review.delete();
+    }
+
+    private Review getMyReview(Long userId, Long reviewId) {
+        Review review = this.reviewRepository.findActiveById(reviewId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.REVIEW_NOT_FOUND));
+
+        if (!review.getUser().getId().equals(userId)) {
+            throw new BusinessException(ErrorCode.NOT_REVIEW_AUTHOR);
+        }
+        return review;
+    }
 }

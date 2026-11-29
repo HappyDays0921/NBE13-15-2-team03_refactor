@@ -6,7 +6,9 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -32,5 +34,14 @@ public class ReviewController {
             @AuthenticationPrincipal Long userId
     ) {
         return ApiResponse.page(this.reviewService.getMyReviews(userId, pageable));
+    }
+
+    @DeleteMapping("/{id}")
+    public ApiResponse<Void> deleteReview(
+            @PathVariable Long id,
+            @AuthenticationPrincipal Long userId
+    ) {
+        this.reviewService.deleteReview(userId, id);
+        return ApiResponse.success();
     }
 }
