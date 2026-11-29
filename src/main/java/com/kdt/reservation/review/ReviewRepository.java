@@ -53,4 +53,5 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
             """)
     Set<Long> findByReservationId(@Param("reservationIds") Set<Long> reservationId);
 
+    boolean existsByReservationId(Long reservationId);
 }

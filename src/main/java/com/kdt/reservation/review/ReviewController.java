@@ -1,0 +1,25 @@
+package com.kdt.reservation.review;
+
+import com.kdt.reservation.common.response.ApiResponse;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/reviews")
+@RequiredArgsConstructor
+public class ReviewController {
+    private final ReviewService reviewService;
+
+    @PostMapping
+    public ApiResponse<CreateReviewResponse> createReview(
+            @Valid @RequestBody CreateReviewRequest request,
+            @AuthenticationPrincipal Long userId
+    ) {
+        return ApiResponse.created(this.reviewService.createReview(userId, request));
+    }
+}

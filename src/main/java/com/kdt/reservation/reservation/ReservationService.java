@@ -105,4 +105,9 @@ public class ReservationService {
 
     }
 
+    @Transactional(readOnly = true)
+    public Reservation getOrThrow(Long id) {
+        return this.reservationRepository.findById(id)
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESERVATION_NOT_FOUND));
+    }
 }
