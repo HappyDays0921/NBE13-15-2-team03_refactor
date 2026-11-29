@@ -105,4 +105,13 @@ public class Users {
     public void changePassword(String encodedPassword) {
         this.password = encodedPassword;
     }
+
+
+    /**
+     * 회원 탈퇴 (api-spec 5.4). soft delete: 행을 지우지 않고 삭제 시각만 기록한다
+     * 이후 findActiveUser, 로그인에서 isDeleted() 로 걸러진다
+     */
+    public void withdraw() {
+        this.deleted_at = LocalDateTime.now();
+    }
 }

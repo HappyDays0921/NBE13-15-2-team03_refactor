@@ -1,10 +1,17 @@
 package com.kdt.reservation.user;
 
+import com.kdt.reservation.accommodation.AccommodationRepository;
 import com.kdt.reservation.auth.RefreshTokenStore;
 import com.kdt.reservation.common.exception.BusinessException;
 import com.kdt.reservation.common.exception.ErrorCode;
+import com.kdt.reservation.reservation.ReservationRepository;
+import com.kdt.reservation.reservation.Status;
+import com.kdt.reservation.room.RoomRepository;
 import com.kdt.reservation.user.dto.ChangePasswordRequest;
 import com.kdt.reservation.user.dto.GetUserResponse;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 import com.kdt.reservation.user.dto.UpdateUserRequest;
@@ -23,11 +30,16 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)  // 기본은 읽기 전용. 수정 메서드(정보 수정, 비밀번호 변경)는 따로 @Transactional
 public class UserService {
+    // 탈퇴를 막는 "진행 중인 예약" 상태 (api-spec 5.4)
+    private static final List<Status> ACTIVE_RESERVATION_STATUSES = List.of(Status.PENDING, Status.CONFIRMED);
 
     private final UserRepository userRepository;
     private final SocialUserRepository socialUserRepository;
     private final PasswordEncoder passwordEncoder;
     private final RefreshTokenStore refreshTokenStore;
+    private final ReservationRepository reservationRepository;
+    private final AccommodationRepository accommodationRepository;
+    private final RoomRepository roomRepository;
 
     //내 정보 조회 (api-spec 5.1)
     public GetUserResponse getMe(Long userId) {
@@ -37,7 +49,6 @@ public class UserService {
 
     /**
      * 내 정보 수정 (api-spec 5.2)
-     *
      * save() 를 부르지 않는다. @Transactional 안에서 엔티티 값을 바꾸면
      * 트랜잭션이 끝날 때 JPA 가 바뀐 걸 감지해서 UPDATE 를 알아서 보낸다 (변경 감지, dirty checking).
      */
@@ -87,6 +98,44 @@ public class UserService {
         // 4. refresh 삭제 → 다른 기기 포함 재발급 불가
         refreshTokenStore.delete(userId);
     }
+
+
+    /**
+     * 회원 탈퇴 (api-spec 5.4)
+     * 하나의 트랜잭션: 중간에 실패하면 숙소 삭제까지 전부 되돌아간다
+     * 예약·리뷰는 지우지 않는다 (기록 보존)
+     */
+    @Transactional
+    public void withdraw(Long userId) {
+        Users user = findActiveUser(userId);
+        LocalDate today = LocalDate.now();
+
+        // 1. 진행 중인 예약이 있으면 거절
+        //    역할에 상관없이 둘 다 확인한다. GUEST 면 두 번째가, HOST 면 첫 번째가 항상 false 라 결과는 같다
+        boolean hasGuestReservation =
+                reservationRepository.existsActiveByGuestId(userId, ACTIVE_RESERVATION_STATUSES, today);
+        boolean hasHostReservation =
+                reservationRepository.existsActiveByHostId(userId, ACTIVE_RESERVATION_STATUSES, today);
+
+        if (hasGuestReservation || hasHostReservation) {
+            throw new BusinessException(ErrorCode.USER_HAS_ACTIVE_RESERVATION);
+        }
+
+        // 2. HOST 면 숙소·객실도 soft delete (주인이 없어진 숙소가 목록에 계속 보이지 않게)
+        if (user.getRole() == Role.HOST) {
+            LocalDateTime now = LocalDateTime.now();
+            roomRepository.softDeleteAllByHostId(userId, now);
+            accommodationRepository.softDeleteAllByHostId(userId, now);
+        }
+
+        // 3. 회원 soft delete (변경 감지로 트랜잭션 끝날 때 UPDATE)
+        user.withdraw();
+
+        // 4. refresh 삭제 → 재발급 불가. access 는 최대 30분 남지만 findActiveUser 에서 401
+        refreshTokenStore.delete(userId);
+    }
+
+
 
     /**
      * 토큰 속 회원을 찾는다. 없거나 탈퇴했으면 401.
