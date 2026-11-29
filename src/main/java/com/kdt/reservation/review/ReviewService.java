@@ -104,6 +104,21 @@ public class ReviewService {
     }
 
     @Transactional
+    public UpdateReviewResponse updateReview(Long userId, Long reviewId, UpdateReviewRequest request) {
+        if (request.isEmpty()) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT);
+        }
+
+        this.userService.findActiveUser(userId);
+
+        Review review = this.getMyReview(userId, reviewId);
+        review.update(request.rating(), request.title(), request.body(), request.imageUrls());
+
+        this.reviewRepository.saveAndFlush(review);
+        return UpdateReviewResponse.from(review);
+    }
+
+    @Transactional
     public void deleteReview(Long userId, Long reviewId) {
         this.userService.findActiveUser(userId);
 

@@ -82,6 +82,23 @@ public class Review {
         return review;
     }
 
+    public void update(Integer rating, String title, String body, List<String> imageUrls) {
+        if (rating != null) {
+            this.rating = rating;
+        }
+        if (title != null) {
+            this.title = title;
+        }
+        if (body != null) {
+            this.body = body;
+        }
+        if (imageUrls != null) {
+            this.images.clear();
+            imageUrls.forEach(url -> this.images.add(new ReviewImage(this, url)));
+        }
+        this.updated_at = LocalDateTime.now();
+    }
+
     public void delete() {
         this.deleted_at = LocalDateTime.now();
     }
