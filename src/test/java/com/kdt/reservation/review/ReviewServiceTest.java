@@ -43,7 +43,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
-// ReviewService 테스트 (숙소별 리뷰 수·평균 평점 조회, 리뷰 작성, 내 리뷰 목록, 리뷰 삭제)
+// ReviewService 테스트 (숙소별 리뷰 수·평균 평점 조회, 리뷰 작성, 내 리뷰 목록, 리뷰 수정, 리뷰 삭제)
 @ExtendWith(MockitoExtension.class)
 class ReviewServiceTest {
 
@@ -508,6 +508,139 @@ class ReviewServiceTest {
         given(userService.findActiveUser(USER_ID)).willThrow(new BusinessException(ErrorCode.UNAUTHORIZED));
 
         assertThatThrownBy(() -> reviewService.deleteReview(USER_ID, 77L))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.UNAUTHORIZED);
+
+        verify(reviewRepository, never()).findActiveById(any());
+    }
+
+    @Test
+    @DisplayName("리뷰를 수정하면 보낸 필드만 바꾸고 수정된 리뷰를 돌려준다")
+    void updateReview_onlySentFields() {
+        Review review = reviewWrittenBy(USER_ID);
+        given(reviewRepository.findActiveById(77L)).willReturn(Optional.of(review));
+
+        UpdateReviewResponse response =
+                reviewService.updateReview(USER_ID, 77L, new UpdateReviewRequest(2, null, null, null));
+
+        assertThat(review.getRating()).isEqualTo(2);
+        assertThat(review.getTitle()).isEqualTo("바다가 바로 보여요");
+        assertThat(review.getBody()).isEqualTo("방이 깨끗했습니다.");
+        assertThat(review.getImages()).extracting(ReviewImage::getUrl).containsExactly("/a.jpg");
+        assertThat(response).isEqualTo(new UpdateReviewResponse(
+                77L, RESERVATION_ID, new UpdateReviewResponse.AccommodationSummary(12L, "해운대 오션뷰 호텔"),
+                2, "바다가 바로 보여요", "방이 깨끗했습니다.", List.of("/a.jpg"),
+                LocalDateTime.of(2026, 12, 1, 15, 3, 7), review.getUpdated_at()));
+        verify(userService).findActiveUser(USER_ID);
+        verify(reviewRepository).saveAndFlush(review);
+    }
+
+    @Test
+    @DisplayName("리뷰 수정 시 title과 body를 보내면 그 값으로 바꾼다")
+    void updateReview_titleAndBody() {
+        Review review = reviewWrittenBy(USER_ID);
+        given(reviewRepository.findActiveById(77L)).willReturn(Optional.of(review));
+
+        reviewService.updateReview(USER_ID, 77L, new UpdateReviewRequest(null, "새 제목", "새 본문", null));
+
+        assertThat(review.getRating()).isEqualTo(5);
+        assertThat(review.getTitle()).isEqualTo("새 제목");
+        assertThat(review.getBody()).isEqualTo("새 본문");
+    }
+
+    @Test
+    @DisplayName("리뷰 수정 시 imageUrls를 보내면 기존 리스트를 유지한 채 내용을 보낸 순서대로 교체한다")
+    void updateReview_replacesImages() {
+        Review review = reviewWrittenBy(USER_ID);
+        List<ReviewImage> originalList = review.getImages();
+        given(reviewRepository.findActiveById(77L)).willReturn(Optional.of(review));
+
+        UpdateReviewResponse response = reviewService.updateReview(
+                USER_ID, 77L, new UpdateReviewRequest(null, null, null, List.of("/c.jpg", "/b.jpg")));
+
+        assertThat(review.getImages()).isSameAs(originalList);
+        assertThat(review.getImages()).extracting(ReviewImage::getUrl).containsExactly("/c.jpg", "/b.jpg");
+        assertThat(review.getImages()).allSatisfy(image -> assertThat(image.getReview()).isSameAs(review));
+        assertThat(response.imageUrls()).containsExactly("/c.jpg", "/b.jpg");
+    }
+
+    @Test
+    @DisplayName("리뷰 수정 시 imageUrls가 빈 목록이면 이미지를 모두 지운다")
+    void updateReview_clearsImages() {
+        Review review = reviewWrittenBy(USER_ID);
+        given(reviewRepository.findActiveById(77L)).willReturn(Optional.of(review));
+
+        UpdateReviewResponse response =
+                reviewService.updateReview(USER_ID, 77L, new UpdateReviewRequest(null, null, null, List.of()));
+
+        assertThat(review.getImages()).isEmpty();
+        assertThat(response.imageUrls()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("리뷰를 수정하면 이미지만 바꿔도 수정 일시를 갱신한다")
+    void updateReview_touchesUpdatedAt() {
+        Review review = reviewWrittenBy(USER_ID);
+        given(reviewRepository.findActiveById(77L)).willReturn(Optional.of(review));
+        LocalDateTime before = LocalDateTime.now();
+
+        UpdateReviewResponse response =
+                reviewService.updateReview(USER_ID, 77L, new UpdateReviewRequest(null, null, null, List.of("/c.jpg")));
+
+        assertThat(review.getUpdated_at()).isAfterOrEqualTo(before);
+        assertThat(response.updatedAt()).isEqualTo(review.getUpdated_at());
+    }
+
+    @Test
+    @DisplayName("리뷰 수정 시 보낸 필드가 없으면 INVALID_INPUT을 던지고 회원과 리뷰를 조회하지 않는다")
+    void updateReview_emptyRequest() {
+        assertThatThrownBy(() -> reviewService.updateReview(
+                USER_ID, 77L, new UpdateReviewRequest(null, null, null, null)))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.INVALID_INPUT);
+
+        verify(userService, never()).findActiveUser(any());
+        verify(reviewRepository, never()).findActiveById(any());
+    }
+
+    @Test
+    @DisplayName("리뷰 수정 시 리뷰가 없거나 삭제됐으면 REVIEW_NOT_FOUND를 던진다")
+    void updateReview_notFound() {
+        given(reviewRepository.findActiveById(77L)).willReturn(Optional.empty());
+
+        assertThatThrownBy(() -> reviewService.updateReview(
+                USER_ID, 77L, new UpdateReviewRequest(2, null, null, null)))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.REVIEW_NOT_FOUND);
+
+        verify(reviewRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    @DisplayName("리뷰 수정 시 남의 리뷰면 NOT_REVIEW_AUTHOR를 던지고 바꾸지 않는다")
+    void updateReview_notAuthor() {
+        Review review = reviewWrittenBy(2L);
+        given(reviewRepository.findActiveById(77L)).willReturn(Optional.of(review));
+
+        assertThatThrownBy(() -> reviewService.updateReview(
+                USER_ID, 77L, new UpdateReviewRequest(2, "새 제목", null, List.of())))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.NOT_REVIEW_AUTHOR);
+
+        assertThat(review.getRating()).isEqualTo(5);
+        assertThat(review.getTitle()).isEqualTo("바다가 바로 보여요");
+        assertThat(review.getImages()).hasSize(1);
+        assertThat(review.getUpdated_at()).isNull();
+        verify(reviewRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    @DisplayName("리뷰 수정 시 회원이 없거나 탈퇴했으면 UNAUTHORIZED를 던지고 리뷰를 조회하지 않는다")
+    void updateReview_userNotFound() {
+        given(userService.findActiveUser(USER_ID)).willThrow(new BusinessException(ErrorCode.UNAUTHORIZED));
+
+        assertThatThrownBy(() -> reviewService.updateReview(
+                USER_ID, 77L, new UpdateReviewRequest(2, null, null, null)))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.UNAUTHORIZED);
 

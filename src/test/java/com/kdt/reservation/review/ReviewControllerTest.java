@@ -10,6 +10,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -41,7 +42,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-// ReviewController 테스트 (리뷰 작성, 내 리뷰 목록, 리뷰 삭제)
+// ReviewController 테스트 (리뷰 작성, 내 리뷰 목록, 리뷰 수정, 리뷰 삭제)
 @WebMvcTest(ReviewController.class)
 @AutoConfigureMockMvc(addFilters = false)
 class ReviewControllerTest {
@@ -406,5 +407,171 @@ class ReviewControllerTest {
                 .andExpect(jsonPath("$.error").value("INVALID_INPUT"));
 
         verify(reviewService, never()).deleteReview(any(), any());
+    }
+
+    private static final UpdateReviewResponse UPDATED = new UpdateReviewResponse(
+            77L, 501L, new UpdateReviewResponse.AccommodationSummary(12L, "해운대 오션뷰 호텔"),
+            4, "다시 가고 싶어요", "조식이 맛있었습니다.", List.of("/c.jpg"),
+            LocalDateTime.of(2026, 12, 1, 15, 3, 7), LocalDateTime.of(2026, 12, 5, 10, 20, 30));
+
+    private ResultActions patchReview(String id, String body) throws Exception {
+        return mockMvc.perform(patch("/api/reviews/" + id)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body));
+    }
+
+    private void expectInvalidUpdate(String body, String field) throws Exception {
+        patchReview("77", body)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("INVALID_INPUT"))
+                .andExpect(jsonPath("$.errors[0].field").value(field));
+
+        verify(reviewService, never()).updateReview(any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("리뷰 수정 성공 시 200과 수정된 리뷰를 돌려준다")
+    void updateReview_success() throws Exception {
+        given(reviewService.updateReview(eq(1L), eq(77L), any(UpdateReviewRequest.class))).willReturn(UPDATED);
+
+        patchReview("77", """
+                { "rating": 4, "title": "다시 가고 싶어요", "body": "조식이 맛있었습니다.", "imageUrls": ["/c.jpg"] }
+                """)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value(200))
+                .andExpect(jsonPath("$.data.length()").value(9))
+                .andExpect(jsonPath("$.data.reviewId").value(77))
+                .andExpect(jsonPath("$.data.reservationId").value(501))
+                .andExpect(jsonPath("$.data.accommodation.accommodationId").value(12))
+                .andExpect(jsonPath("$.data.accommodation.name").value("해운대 오션뷰 호텔"))
+                .andExpect(jsonPath("$.data.rating").value(4))
+                .andExpect(jsonPath("$.data.title").value("다시 가고 싶어요"))
+                .andExpect(jsonPath("$.data.body").value("조식이 맛있었습니다."))
+                .andExpect(jsonPath("$.data.imageUrls[0]").value("/c.jpg"))
+                .andExpect(jsonPath("$.data.createdAt").value("2026-12-01T15:03:07"))
+                .andExpect(jsonPath("$.data.updatedAt").value("2026-12-05T10:20:30"));
+
+        ArgumentCaptor<UpdateReviewRequest> captor = ArgumentCaptor.forClass(UpdateReviewRequest.class);
+        verify(reviewService).updateReview(eq(1L), eq(77L), captor.capture());
+        assertThat(captor.getValue())
+                .isEqualTo(new UpdateReviewRequest(4, "다시 가고 싶어요", "조식이 맛있었습니다.", List.of("/c.jpg")));
+    }
+
+    @Test
+    @DisplayName("리뷰 수정 시 보내지 않은 필드는 null로 서비스에 전달한다")
+    void updateReview_partial() throws Exception {
+        given(reviewService.updateReview(eq(1L), eq(77L), any(UpdateReviewRequest.class))).willReturn(UPDATED);
+
+        patchReview("77", """
+                { "rating": 4 }
+                """)
+                .andExpect(status().isOk());
+
+        ArgumentCaptor<UpdateReviewRequest> captor = ArgumentCaptor.forClass(UpdateReviewRequest.class);
+        verify(reviewService).updateReview(eq(1L), eq(77L), captor.capture());
+        assertThat(captor.getValue()).isEqualTo(new UpdateReviewRequest(4, null, null, null));
+        assertThat(captor.getValue().isEmpty()).isFalse();
+    }
+
+    @Test
+    @DisplayName("리뷰 수정 시 imageUrls가 빈 배열이면 빈 목록으로 서비스에 전달한다")
+    void updateReview_emptyImageUrls() throws Exception {
+        given(reviewService.updateReview(eq(1L), eq(77L), any(UpdateReviewRequest.class))).willReturn(UPDATED);
+
+        patchReview("77", """
+                { "imageUrls": [] }
+                """)
+                .andExpect(status().isOk());
+
+        ArgumentCaptor<UpdateReviewRequest> captor = ArgumentCaptor.forClass(UpdateReviewRequest.class);
+        verify(reviewService).updateReview(eq(1L), eq(77L), captor.capture());
+        assertThat(captor.getValue().imageUrls()).isEmpty();
+        assertThat(captor.getValue().isEmpty()).isFalse();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"0", "6", "\"abc\""})
+    @DisplayName("리뷰 수정 시 rating이 1~5 밖이거나 정수가 아니면 400 INVALID_INPUT을 돌려준다")
+    void updateReview_invalidRating(String rating) throws Exception {
+        expectInvalidUpdate("""
+                { "rating": %s }
+                """.formatted(rating), "rating");
+    }
+
+    @ParameterizedTest
+    @CsvSource(value = {"title|''", "title|'   '", "body|''", "body|'\\n\\n'"}, delimiter = '|')
+    @DisplayName("리뷰 수정 시 title이나 body가 빈 문자열이거나 공백뿐이면 400 INVALID_INPUT을 돌려준다")
+    void updateReview_blankText(String field, String value) throws Exception {
+        patchReview("77", """
+                { "%s": "%s" }
+                """.formatted(field, value))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("INVALID_INPUT"))
+                .andExpect(jsonPath("$.errors[0].field").value(field))
+                .andExpect(jsonPath("$.errors[0].reason").value("공백만 입력할 수 없습니다."));
+
+        verify(reviewService, never()).updateReview(any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("리뷰 수정 시 title이 100자를 넘으면 400 INVALID_INPUT을 돌려준다")
+    void updateReview_titleTooLong() throws Exception {
+        expectInvalidUpdate("""
+                { "title": "%s" }
+                """.formatted("가".repeat(101)), "title");
+    }
+
+    @Test
+    @DisplayName("리뷰 수정 시 body가 2000자를 넘으면 400 INVALID_INPUT을 돌려준다")
+    void updateReview_bodyTooLong() throws Exception {
+        expectInvalidUpdate("""
+                { "body": "%s" }
+                """.formatted("가".repeat(2001)), "body");
+    }
+
+    @Test
+    @DisplayName("리뷰 수정 시 imageUrls가 5개를 넘으면 400 INVALID_INPUT을 돌려준다")
+    void updateReview_tooManyImages() throws Exception {
+        expectInvalidUpdate("""
+                { "imageUrls": ["/1", "/2", "/3", "/4", "/5", "/6"] }
+                """, "imageUrls");
+    }
+
+    @Test
+    @DisplayName("리뷰 수정 시 imageUrls에 빈 값이 있으면 400 INVALID_INPUT을 돌려준다")
+    void updateReview_blankImageUrl() throws Exception {
+        expectInvalidUpdate("""
+                { "imageUrls": ["/1", "  "] }
+                """, "imageUrls[1]");
+    }
+
+    @Test
+    @DisplayName("리뷰 수정 시 리뷰 ID가 숫자가 아니면 400 INVALID_INPUT을 돌려준다")
+    void updateReview_invalidId() throws Exception {
+        patchReview("abc", """
+                { "rating": 4 }
+                """)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("INVALID_INPUT"));
+
+        verify(reviewService, never()).updateReview(any(), any(), any());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "INVALID_INPUT, 400",
+            "UNAUTHORIZED, 401",
+            "NOT_REVIEW_AUTHOR, 403",
+            "REVIEW_NOT_FOUND, 404"
+    })
+    @DisplayName("리뷰 수정 시 서비스가 던진 예외를 명세의 상태 코드와 에러 코드로 돌려준다")
+    void updateReview_businessErrors(ErrorCode errorCode, int expectedStatus) throws Exception {
+        given(reviewService.updateReview(eq(1L), eq(77L), any(UpdateReviewRequest.class)))
+                .willThrow(new BusinessException(errorCode));
+
+        patchReview("77", "{}")
+                .andExpect(status().is(expectedStatus))
+                .andExpect(jsonPath("$.status").value(expectedStatus))
+                .andExpect(jsonPath("$.error").value(errorCode.name()));
     }
 }
