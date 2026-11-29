@@ -31,6 +31,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -42,7 +43,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
-// ReviewService 테스트 (숙소별 리뷰 수·평균 평점 조회, 리뷰 작성, 내 리뷰 목록)
+// ReviewService 테스트 (숙소별 리뷰 수·평균 평점 조회, 리뷰 작성, 내 리뷰 목록, 리뷰 삭제)
 @ExtendWith(MockitoExtension.class)
 class ReviewServiceTest {
 
@@ -453,5 +454,63 @@ class ReviewServiceTest {
                 .extracting("errorCode").isEqualTo(ErrorCode.UNAUTHORIZED);
 
         verify(reviewRepository, never()).findByUserId(any(), any());
+    }
+
+    private Review reviewWrittenBy(Long authorId) {
+        Users author = mock(Users.class);
+        given(author.getId()).willReturn(authorId);
+        Review review = reviewOf(77L, List.of("/a.jpg"));
+        review.setUser(author);
+        return review;
+    }
+
+    @Test
+    @DisplayName("리뷰를 삭제하면 삭제 일시를 기록하고 이미지는 그대로 둔다")
+    void deleteReview_success() {
+        Review review = reviewWrittenBy(USER_ID);
+        given(reviewRepository.findActiveById(77L)).willReturn(Optional.of(review));
+
+        reviewService.deleteReview(USER_ID, 77L);
+
+        assertThat(review.getDeleted_at()).isNotNull();
+        assertThat(review.getImages()).hasSize(1);
+        verify(userService).findActiveUser(USER_ID);
+        verify(reviewRepository, never()).delete(any());
+        verify(reviewRepository, never()).deleteById(any());
+    }
+
+    @Test
+    @DisplayName("리뷰가 없거나 이미 삭제됐으면 REVIEW_NOT_FOUND를 던진다")
+    void deleteReview_notFound() {
+        given(reviewRepository.findActiveById(77L)).willReturn(Optional.empty());
+
+        assertThatThrownBy(() -> reviewService.deleteReview(USER_ID, 77L))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.REVIEW_NOT_FOUND);
+    }
+
+    @Test
+    @DisplayName("남의 리뷰면 NOT_REVIEW_AUTHOR를 던지고 삭제하지 않는다")
+    void deleteReview_notAuthor() {
+        Review review = reviewWrittenBy(2L);
+        given(reviewRepository.findActiveById(77L)).willReturn(Optional.of(review));
+
+        assertThatThrownBy(() -> reviewService.deleteReview(USER_ID, 77L))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.NOT_REVIEW_AUTHOR);
+
+        assertThat(review.getDeleted_at()).isNull();
+    }
+
+    @Test
+    @DisplayName("리뷰 삭제 시 회원이 없거나 탈퇴했으면 UNAUTHORIZED를 던지고 리뷰를 조회하지 않는다")
+    void deleteReview_userNotFound() {
+        given(userService.findActiveUser(USER_ID)).willThrow(new BusinessException(ErrorCode.UNAUTHORIZED));
+
+        assertThatThrownBy(() -> reviewService.deleteReview(USER_ID, 77L))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.UNAUTHORIZED);
+
+        verify(reviewRepository, never()).findActiveById(any());
     }
 }

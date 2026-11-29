@@ -5,8 +5,10 @@ import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -39,7 +41,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-// ReviewController 테스트 (리뷰 작성, 내 리뷰 목록)
+// ReviewController 테스트 (리뷰 작성, 내 리뷰 목록, 리뷰 삭제)
 @WebMvcTest(ReviewController.class)
 @AutoConfigureMockMvc(addFilters = false)
 class ReviewControllerTest {
@@ -367,5 +369,42 @@ class ReviewControllerTest {
         mockMvc.perform(get("/api/reviews/me"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error").value("UNAUTHORIZED"));
+    }
+
+    @Test
+    @DisplayName("리뷰 삭제 성공 시 200을 돌려주고 data는 없다")
+    void deleteReview_success() throws Exception {
+        mockMvc.perform(delete("/api/reviews/77"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value(200))
+                .andExpect(jsonPath("$.data").value(nullValue()));
+
+        verify(reviewService).deleteReview(1L, 77L);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "UNAUTHORIZED, 401",
+            "NOT_REVIEW_AUTHOR, 403",
+            "REVIEW_NOT_FOUND, 404"
+    })
+    @DisplayName("리뷰 삭제 시 서비스가 던진 예외를 명세의 상태 코드와 에러 코드로 돌려준다")
+    void deleteReview_businessErrors(ErrorCode errorCode, int expectedStatus) throws Exception {
+        willThrow(new BusinessException(errorCode)).given(reviewService).deleteReview(1L, 77L);
+
+        mockMvc.perform(delete("/api/reviews/77"))
+                .andExpect(status().is(expectedStatus))
+                .andExpect(jsonPath("$.status").value(expectedStatus))
+                .andExpect(jsonPath("$.error").value(errorCode.name()));
+    }
+
+    @Test
+    @DisplayName("리뷰 삭제 시 리뷰 ID가 숫자가 아니면 400 INVALID_INPUT을 돌려준다")
+    void deleteReview_invalidId() throws Exception {
+        mockMvc.perform(delete("/api/reviews/abc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("INVALID_INPUT"));
+
+        verify(reviewService, never()).deleteReview(any(), any());
     }
 }
