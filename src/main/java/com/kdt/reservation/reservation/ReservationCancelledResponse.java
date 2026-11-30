@@ -9,7 +9,25 @@ public record ReservationCancelledResponse(
         RefundSummary refund
 ) {
     public record RefundSummary(
-            int amount,
-            int refundedPoint
+            Integer amount,
+            Integer refundedPoint
     ){}
+    public static ReservationCancelledResponse from(Reservation reservation,
+                                                    LocalDateTime cancelTime,
+                                                    Integer amount,
+                                                    Integer refundPoint ){
+        if(amount != null)
+            return  new ReservationCancelledResponse(
+                    reservation.getId(),
+                    reservation.getStatus(),
+                    cancelTime,
+                    new RefundSummary(amount,
+                            refundPoint));
+        return new ReservationCancelledResponse(
+                reservation.getId(),
+                reservation.getStatus(),
+                cancelTime,
+                null);
+    }
+
 }
