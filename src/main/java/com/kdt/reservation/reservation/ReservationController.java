@@ -40,5 +40,14 @@ public class ReservationController {
 //        return this.reservationService.findReservationDetail(reservationId,userId);
 //    }
 
+    //9.4예약 취소 POST /api/resevation/{id}/cancel
+    @PostMapping("{id}/cancel")
+    public ApiResponse<ReservationCancelledResponse> cancelReservation(
+            @PathVariable("id") Long id
+            ,@AuthenticationPrincipal Long userId
+    ){
+        return this.reservationService.cancel(id,userId);
+    }
+
 
 }
