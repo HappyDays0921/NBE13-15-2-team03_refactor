@@ -472,7 +472,7 @@ class ReviewServiceTest {
 
         reviewService.deleteReview(USER_ID, 77L);
 
-        assertThat(review.getDeleted_at()).isNotNull();
+        assertThat(review.isDeleted()).isTrue();
         assertThat(review.getImages()).hasSize(1);
         verify(userService).findActiveUser(USER_ID);
         verify(reviewRepository, never()).delete(any());
@@ -499,7 +499,7 @@ class ReviewServiceTest {
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.NOT_REVIEW_AUTHOR);
 
-        assertThat(review.getDeleted_at()).isNull();
+        assertThat(review.isDeleted()).isFalse();
     }
 
     @Test

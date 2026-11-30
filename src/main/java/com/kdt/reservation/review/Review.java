@@ -102,4 +102,8 @@ public class Review {
     public void delete() {
         this.deleted_at = LocalDateTime.now();
     }
+
+    public boolean isDeleted() {
+        return deleted_at != null;
+    }
 }
