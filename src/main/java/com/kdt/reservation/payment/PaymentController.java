@@ -20,4 +20,13 @@ public class PaymentController {
         return this.paymentService.executePay(reservationId,userId,request);
     }
 
+    //10.2 결제 내역 조회 GET /api/reservations/{id}/payments
+    @GetMapping("/api/reservations/{id}/payments")
+    public ApiResponse<PaymentListResponse> getPayment(
+            @PathVariable("id") Long reservationId,
+            @AuthenticationPrincipal Long userId
+    ){
+        return this.paymentService.getPayment(reservationId,userId);
+    }
+
 }

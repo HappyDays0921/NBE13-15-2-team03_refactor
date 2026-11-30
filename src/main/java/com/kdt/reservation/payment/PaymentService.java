@@ -3,8 +3,7 @@ package com.kdt.reservation.payment;
 import com.kdt.reservation.common.exception.BusinessException;
 import com.kdt.reservation.common.exception.ErrorCode;
 import com.kdt.reservation.common.response.ApiResponse;
-import com.kdt.reservation.point.Point;
-import com.kdt.reservation.point.PointService;
+import com.kdt.reservation.point.*;
 import com.kdt.reservation.reservation.Reservation;
 import com.kdt.reservation.reservation.ReservationRepository;
 import com.kdt.reservation.reservation.Status;
@@ -21,6 +20,7 @@ public class PaymentService {
     private final PaymentRepository paymentRepository;
     private final ReservationRepository reservationRepository;
     private final PointService pointService;
+    private final PointHistoryRepository pointHistoryRepository;
 
     @Transactional
     public ApiResponse<PaymentResponse> executePay(Long reservationId,Long userId, PaymentRequest request){
@@ -91,16 +91,23 @@ public class PaymentService {
         return ApiResponse.created(dto);
     }
 
-//    @Transactional(readOnly = true)
-//    public ApiResponse<PaymentListResponse> getRecentPayment(Long reservationId){
-//
-//        //단건조회를 하는 API
-//        //결제 기록을 최신순 배열로 돌려준다. 페이징 하지 않는다
-//
-//        //로직
-//        //reservationId에 맞는 결제 내역을 가져온다
-//
-//    }
+    @Transactional(readOnly = true)
+    public ApiResponse<PaymentListResponse> getPayment(Long reservationId,Long userId){
+        //reservatonId로 결제건을 찾습니다
+        Payment payment = this.paymentRepository.findByReservationId(reservationId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESERVATION_NOT_FOUND));
+        //결제에 사용된 User와 조회를 하려는 유저를 확인합니다
+        if(!payment.getReservation().getUser().getId().equals(userId))
+            throw new BusinessException(ErrorCode.RESERVATION_ACCESS_DENIED);
+
+        int usedPoint = this.pointHistoryRepository.
+                findByReservationIdAndPointType(reservationId, PointType.USE)
+                .map(PointHistory::getAmount).orElse(0);
+
+        //결제를 반환합니다
+        PaymentListResponse dto = PaymentListResponse.from(payment,usedPoint);
+        return ApiResponse.success(dto);
+    }
 
     private int amountCalculate(int totalPrice,int usePoint,Reservation reservation){
         //usePoint가 0인경우 포인트 없이 결제를 진행한다
