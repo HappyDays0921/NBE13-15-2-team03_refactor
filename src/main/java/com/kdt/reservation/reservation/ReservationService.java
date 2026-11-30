@@ -36,7 +36,7 @@ public class ReservationService {
     private final ReviewRepository reviewRepository;
     private final PointHistoryRepository pointHistoryRepository;
     private final PaymentRepository paymentRepository;
-    private Clock clock;
+    private final Clock clock;
     private final PointService pointService;
 
     //9.1 예약 생성
