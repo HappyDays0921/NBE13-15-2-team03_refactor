@@ -1,12 +1,20 @@
 package com.kdt.reservation.accommodation;
 
 import com.kdt.reservation.accommodation.dto.AccommodationDetailResponse;
+import com.kdt.reservation.accommodation.dto.AccommodationSearchCondition;
+import com.kdt.reservation.accommodation.dto.AccommodationSummaryResponse;
 import com.kdt.reservation.common.response.ApiResponse;
+import com.kdt.reservation.common.response.PageResponse;
 import com.kdt.reservation.review.ReviewService;
 import com.kdt.reservation.review.ReviewSort;
+import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.*;
+
+import java.time.LocalDate;
+import java.util.List;
 
 
 @RestController
@@ -43,5 +51,26 @@ public class AccommodationController {
     @GetMapping("/{id}")
     public ApiResponse<AccommodationDetailResponse> getDetail(@PathVariable Long id) {
         return ApiResponse.success(accommodationService.getDetail(id));
+    }
+
+    // 숙소 목록 조회·필터링. GET /api/accommodations (명세 6.1, 권한: 공개)
+    // 조건은 모두 선택 값이다. 형식이 틀리거나 범위를 벗어난 값은 공통 예외 처리기가 400 INVALID_INPUT 으로 응답한다.
+    // page, size 는 Pageable 로 받는다. (기본 0, 20 / 최대 100: PageableConfig)
+    @GetMapping
+    public ApiResponse<PageResponse<AccommodationSummaryResponse>> getList(
+            @RequestParam(required = false) String region,
+            @RequestParam(required = false) Type type,
+            @RequestParam(required = false) List<Long> featureIds,
+            @RequestParam(required = false) @Min(0) Integer minPrice,
+            @RequestParam(required = false) @Min(0) Integer maxPrice,
+            @RequestParam(required = false) @Min(1) Integer guestCount,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate checkIn,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate checkOut,
+            @RequestParam(defaultValue = "LATEST") AccommodationSort sort,
+            Pageable pageable
+    ) {
+        AccommodationSearchCondition condition = new AccommodationSearchCondition(
+                region, type, featureIds, minPrice, maxPrice, guestCount, checkIn, checkOut, sort);
+        return ApiResponse.page(accommodationService.getList(condition, pageable));
     }
 }
