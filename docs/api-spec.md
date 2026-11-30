@@ -36,7 +36,7 @@
 | 4 | 소셜 전용 유저의 컬럼 | `login_id`, `password`, `phone`, `birth_date`는 모두 NOT NULL을 유지하고, 소셜 가입 시 서버가 임시 값을 넣는다. `login_id` = `{provider}_{providerUserId}` (예: `kakao_123456`), `password` = 랜덤 문자열의 BCrypt 해시, `phone` = 유니크한 임시 값(형식은 A가 구현에서 정함), `birth_date` = `1900-01-01`. 역할은 GUEST 고정. **소셜 전용 계정 판단 기준**: `SOCIAL_USER` 연결이 있고 `login_id`가 서버 생성 형식인 계정. `phone`, `birth_date`가 임시 값이면 응답에서는 null로 돌려주고 5.2로 채우게 한다 | 4, 5 | A |
 | 14 | 포인트 규칙 | 1P = 1원, 1P 단위 사용. 결제 시 결제 금액(`amount`)의 5%를 적립하고 소수점 이하는 버린다. 예약 취소 시 사용분 환불. `POINT_HISTORY.amount`는 항상 양수로 저장 | 10, 11 | D |
 | 16 | 리뷰 재작성 | 삭제한 리뷰의 예약에는 다시 쓸 수 없다(ERD 설계 메모). 이미지는 리뷰당 최대 5장 | 12 | D |
-| 17 | 이미지 저장 | 저장 위치는 Cloud Storage(S3). 업로드 기능을 구현하기 전에는 랜덤 이미지 URL을 `imageUrls`에 넣어 쓴다. jpg, png, webp. 파일당 5MB 이하 | 12.6 | D |
+| 17 | 이미지 저장 | 저장 위치는 Google Cloud Storage(GCS). 버킷은 공개 읽기라 이미지 URL을 아는 누구나 볼 수 있고, 서명 URL은 쓰지 않는다. 업로드는 서버를 거친다(클라이언트가 GCS에 직접 올리지 않는다). 업로드 기능을 구현하기 전에는 랜덤 이미지 URL을 `imageUrls`에 넣어 쓴다. jpg, png, webp. 파일당 5MB 이하, 요청 전체는 6MB 이하이며 둘 중 하나라도 넘으면 413 `FILE_TOO_LARGE` | 12.6 | D |
 | 18 | 탈퇴한 아이디·전화번호 | 재사용하지 않는다. `login_id`, `phone`이 UK이고 탈퇴가 soft delete라 현 스키마로는 재사용할 수 없다. 체크아웃 전인 예약이 있으면 탈퇴 거절 | 5.4 | A |
 | 19 | `birth_date` | 유지한다(ERD에 NOT NULL) | 3.1, 4.2, 5 | A |
 | 21 | 편의시설 데이터 | `FEATURE` 행은 `db/01_schema.sql`로 관리하고 API로는 만들거나 고치지 않는다. 선택할 수 있는 목록을 주는 `GET /api/features`(6.4)는 1차 목록에 없던 추가 API다 | 6.4 | B |
