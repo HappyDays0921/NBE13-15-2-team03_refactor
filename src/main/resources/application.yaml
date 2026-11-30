@@ -19,6 +19,10 @@ spring:
     format:
       date: iso
       date-time: iso
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
   security:  #소셜 로그인 (api-spec 4장)
     oauth2:
       client:
@@ -50,4 +54,6 @@ kdt:
     access-seconds: 1800       # 30분
     refresh-seconds: 1209600   # 14일
     cookie-secure: false   # 로컬(http)은 false, 배포(https)는 true
-  
+  gcs:
+    bucket: ${GCS_BUCKET}
+    credentials-path: ${GCS_CREDENTIALS_PATH}

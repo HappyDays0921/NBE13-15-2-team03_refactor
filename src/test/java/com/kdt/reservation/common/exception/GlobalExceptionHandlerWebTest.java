@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.matchesPattern;
@@ -87,6 +88,17 @@ class GlobalExceptionHandlerWebTest {
                 .andExpect(jsonPath("$.errors").doesNotExist());
     }
 
+    @Test
+    @DisplayName("업로드 용량 초과는 413 FILE_TOO_LARGE로 응답하고 errors는 담지 않는다")
+    void maxUploadSizeExceeded() throws Exception {
+        mockMvc.perform(post("/test/upload"))
+                .andExpect(status().isContentTooLarge())
+                .andExpect(jsonPath("$.status").value(413))
+                .andExpect(jsonPath("$.error").value("FILE_TOO_LARGE"))
+                .andExpect(jsonPath("$.message").value("파일 크기는 5MB를 넘을 수 없습니다."))
+                .andExpect(jsonPath("$.errors").doesNotExist());
+    }
+
     enum Sort {
         LATEST, PRICE_ASC
     }
@@ -115,6 +127,11 @@ class GlobalExceptionHandlerWebTest {
         @GetMapping("/test/enum")
         ApiResponse<Sort> sort(@RequestParam Sort sort) {
             return ApiResponse.success(sort);
+        }
+
+        @PostMapping("/test/upload")
+        ApiResponse<Void> upload() {
+            throw new MaxUploadSizeExceededException(5 * 1024 * 1024);
         }
     }
 }
