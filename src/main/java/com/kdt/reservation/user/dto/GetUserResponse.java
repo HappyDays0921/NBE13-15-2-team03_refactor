@@ -1,6 +1,7 @@
 package com.kdt.reservation.user.dto;
 
 import com.kdt.reservation.user.Role;
+import com.kdt.reservation.user.SocialTempValues;
 import com.kdt.reservation.user.Users;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -17,8 +18,8 @@ public record GetUserResponse(
         String loginId,
         String name,
         String nickname,
-        String phone,                  // TODO 소셜 가입 임시 값이면 null (소셜 로그인 작업 때)
-        LocalDate birthDate,           // TODO 소셜 가입 임시 값(1900-01-01)이면 null (소셜 로그인 작업 때)
+        String phone,
+        LocalDate birthDate,
         Role role,
         List<String> socialProviders,  // 연결된 소셜 계정. 없으면 빈 배열
         LocalDateTime createdAt
@@ -31,8 +32,9 @@ public record GetUserResponse(
                 user.getLogin_id(),
                 user.getName(),
                 user.getNickname(),
-                user.getPhone(),
-                user.getBirth_date(),
+                // 소셜 가입 임시 값이면 null 로 응답 → 클라이언트가 5.2 로 채우게 함 (api-spec 0-1 4번)
+                SocialTempValues.isTempPhone(user.getPhone()) ? null : user.getPhone(),
+                SocialTempValues.isTempBirthDate(user.getBirth_date()) ? null : user.getBirth_date(),
                 user.getRole(),
                 socialProviders,
                 user.getCreated_at());
