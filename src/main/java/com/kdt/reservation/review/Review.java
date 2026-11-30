@@ -56,8 +56,54 @@ public class Review {
     // review하나에 review_image가 여러 행 달리는 구조기 때문에
     // 기존 fetch join 방식을 사용하면 페이징이 불가능함.
     // 전략은 여전히 LAZY이지만, 호출하면 묶어서 조회
-    @OneToMany(mappedBy = "review")
+    @OneToMany(mappedBy = "review", cascade = CascadeType.ALL, orphanRemoval = true)
     @BatchSize(size = 100)
     @OrderBy("id asc")
     private List<ReviewImage> images = new ArrayList<>();
+
+    public static Review from(
+            Reservation reservation,
+            CreateReviewRequest request) {
+        Review review = new Review();
+
+        if (request.imageUrls() != null) {
+            List<ReviewImage> images = request.imageUrls().stream()
+                    .map(url -> new ReviewImage(review, url))
+                    .toList();
+            review.getImages().addAll(images);
+        }
+
+        review.setReservation(reservation);
+        review.setUser(reservation.getUser());
+        review.setAccommodation(reservation.getRoom().getAccommodation());
+        review.setRating(request.rating());
+        review.setTitle(request.title());
+        review.setBody(request.body());
+        return review;
+    }
+
+    public void update(Integer rating, String title, String body, List<String> imageUrls) {
+        if (rating != null) {
+            this.rating = rating;
+        }
+        if (title != null) {
+            this.title = title;
+        }
+        if (body != null) {
+            this.body = body;
+        }
+        if (imageUrls != null) {
+            this.images.clear();
+            imageUrls.forEach(url -> this.images.add(new ReviewImage(this, url)));
+        }
+        this.updated_at = LocalDateTime.now();
+    }
+
+    public void delete() {
+        this.deleted_at = LocalDateTime.now();
+    }
+
+    public boolean isDeleted() {
+        return deleted_at != null;
+    }
 }

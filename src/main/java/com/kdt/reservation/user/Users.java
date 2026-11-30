@@ -105,4 +105,24 @@ public class Users {
     public void changePassword(String encodedPassword) {
         this.password = encodedPassword;
     }
+
+
+    /**
+     * 회원 탈퇴 (api-spec 5.4). soft delete: 행을 지우지 않고 삭제 시각만 기록한다
+     * 이후 findActiveUser, 로그인에서 isDeleted() 로 걸러진다
+     */
+    public void withdraw() {
+        this.deleted_at = LocalDateTime.now();
+    }
+
+
+    /**
+     * 소셜 가입용 생성 메서드 (api-spec 4.2, 0-1 4번)
+     * 이름과 닉네임은 제공자가 준 닉네임, 역할은 GUEST 고정.
+     * 아이디 비밀번호 전화번호 생년월일은 NOT NULL 이라 서버가 만든 임시 값을 받는다.
+     */
+    public static Users createSocial(String loginId, String encodedPassword, String nickname,
+                                     String tempPhone, LocalDate tempBirthDate) {
+        return new Users(loginId, encodedPassword, nickname, nickname, tempPhone, tempBirthDate, Role.GUEST);
+    }
 }

@@ -6,11 +6,14 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.kdt.reservation.auth.RefreshTokenCookieProvider;
 import com.kdt.reservation.common.exception.BusinessException;
 import com.kdt.reservation.common.exception.ErrorCode;
 import com.kdt.reservation.user.dto.ChangePasswordRequest;
@@ -26,6 +29,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -34,13 +38,14 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
- * UserController 테스트 (내 정보 조회, 수정, 비밀번호 변경)
+ * UserController 테스트 (내 정보 조회, 수정, 비밀번호 변경, 탈퇴)
  *
- * addFilters = false 로 시큐리티 필터를 껐기 때문에, 필터가 해 주던 "보관함에 회원 넣기"를
- * 테스트가 직접 한다 (@BeforeEach). 넣어 둔 principal(1L)이 @AuthenticationPrincipal Long userId 로 들어간다.
+ * addFilters = false 로 시큐리티 필터를 껐기 때문에, 보관함에 회원을 테스트가 직접 넣는다 (@BeforeEach)
+ * @Import: 컨트롤러가 쿠키 도구를 쓰는데 @WebMvcTest 는 그걸 자동으로 안 띄워서 직접 넣는다
  */
 @WebMvcTest(UserController.class)
 @AutoConfigureMockMvc(addFilters = false)
+@Import(RefreshTokenCookieProvider.class)                         // ★
 class UserControllerTest {
 
     @Autowired
@@ -52,7 +57,6 @@ class UserControllerTest {
     private static final UsernamePasswordAuthenticationToken LOGIN_USER_1 =
             new UsernamePasswordAuthenticationToken(1L, null, List.of(new SimpleGrantedAuthority("ROLE_GUEST")));
 
-    // ★ 여러 테스트에서 쓰는 응답 예시
     private static GetUserResponse sampleResponse(String nickname, String phone) {
         return new GetUserResponse(
                 1L, "traveler01", "김여행", nickname, phone,
@@ -70,7 +74,7 @@ class UserControllerTest {
         SecurityContextHolder.clearContext();
     }
 
-    // ===== 내 정보 조회 (기존) =====
+    // ===== 내 정보 조회 =====
 
     @Test
     @DisplayName("내 정보 조회 성공 시 200과 회원 정보를 돌려준다")
@@ -96,7 +100,7 @@ class UserControllerTest {
                 .andExpect(jsonPath("$.error").value("UNAUTHORIZED"));
     }
 
-    // ===== ★ 내 정보 수정 =====
+    // ===== 내 정보 수정 =====
 
     @Test
     @DisplayName("내 정보 수정 성공 시 200과 수정된 정보를 돌려준다")
@@ -142,7 +146,7 @@ class UserControllerTest {
         verify(userService, never()).updateMe(any(), any());
     }
 
-    // ===== ★ 비밀번호 변경 =====
+    // ===== 비밀번호 변경 =====
 
     @Test
     @DisplayName("비밀번호 변경 성공 시 200을 돌려준다")
@@ -161,7 +165,6 @@ class UserControllerTest {
     @Test
     @DisplayName("현재 비밀번호가 틀리면 400 PASSWORD_MISMATCH를 돌려준다")
     void changePassword_mismatch() throws Exception {
-        // 반환값이 없는(void) 메서드가 예외를 던지게 할 때는 willThrow(...).given(...) 순서로 쓴다
         willThrow(new BusinessException(ErrorCode.PASSWORD_MISMATCH))
                 .given(userService).changePassword(eq(1L), any(ChangePasswordRequest.class));
 
@@ -201,5 +204,29 @@ class UserControllerTest {
                 .andExpect(jsonPath("$.error").value("INVALID_INPUT"));
 
         verify(userService, never()).changePassword(any(), any());
+    }
+
+    // ===== ★ 회원 탈퇴 =====
+
+    @Test
+    @DisplayName("탈퇴 성공 시 200을 돌려주고 refresh 쿠키를 지운다")
+    void withdraw_success() throws Exception {
+        mockMvc.perform(delete("/api/users/me"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value(200))
+                .andExpect(cookie().maxAge("refreshToken", 0));   // 수명 0 쿠키 = 삭제
+
+        verify(userService).withdraw(1L);   // 1번 회원으로 탈퇴가 호출됐는지
+    }
+
+    @Test
+    @DisplayName("체크아웃 전 예약이 있으면 409 USER_HAS_ACTIVE_RESERVATION을 돌려준다")
+    void withdraw_hasActiveReservation() throws Exception {
+        willThrow(new BusinessException(ErrorCode.USER_HAS_ACTIVE_RESERVATION))
+                .given(userService).withdraw(1L);
+
+        mockMvc.perform(delete("/api/users/me"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value("USER_HAS_ACTIVE_RESERVATION"));
     }
 }
