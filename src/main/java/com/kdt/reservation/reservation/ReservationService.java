@@ -1,5 +1,7 @@
 package com.kdt.reservation.reservation;
 
+import com.kdt.reservation.accommodation.Accommodation;
+import com.kdt.reservation.accommodation.AccommodationRepository;
 import com.kdt.reservation.common.exception.BusinessException;
 import com.kdt.reservation.common.exception.ErrorCode;
 import com.kdt.reservation.common.response.ApiResponse;
@@ -11,10 +13,12 @@ import com.kdt.reservation.point.*;
 import com.kdt.reservation.review.ReviewRepository;
 import com.kdt.reservation.room.Room;
 import com.kdt.reservation.room.RoomRepository;
+import com.kdt.reservation.user.Role;
 import com.kdt.reservation.user.UserRepository;
 import com.kdt.reservation.user.Users;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,6 +42,7 @@ public class ReservationService {
     private final PaymentRepository paymentRepository;
     private final Clock clock;
     private final PointService pointService;
+    private final AccommodationRepository accommodationRepository;
 
     //9.1 예약 생성
     @Transactional
@@ -116,28 +121,28 @@ public class ReservationService {
     }
 
     //9.4 예약 취소
-    @Transactional
-    public ApiResponse<ReservationCancelledResponse> cancel(Long reservationId, Long userId){
+    @Transactional(readOnly = true)
+    public ApiResponse<ReservationCancelledResponse> cancel(Long reservationId, Long userId) {
         //1.예약을 검색
         Reservation reservation = this.reservationRepository.findById(reservationId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.RESERVATION_NOT_FOUND));
         //2.해당 예약에서 유저id와 현재 userId 비교 (UNAUTHORIZED 대신 RESERVATION_ACCESS_DENEID)
-        if(!reservation.getUser().getId().equals(userId))
+        if (!reservation.getUser().getId().equals(userId))
             throw new BusinessException(ErrorCode.RESERVATION_ACCESS_DENIED);
         //3. 상태카 pending 혹은 confirm일때만 예약 취소가능
-        if(reservation.getStatus() != Status.PENDING && reservation.getStatus() != Status.CONFIRMED)
+        if (reservation.getStatus() != Status.PENDING && reservation.getStatus() != Status.CONFIRMED)
             throw new BusinessException(ErrorCode.RESERVATION_ALREADY_CANCELLED);
         //4.체크인 전날까지만 취소 가능
         LocalDate today = LocalDate.now(this.clock);
-        if(!today.isBefore(reservation.getCheck_in_date()))
+        if (!today.isBefore(reservation.getCheck_in_date()))
             throw new BusinessException(ErrorCode.CANCEL_PERIOD_EXPIRED);
 
-        Integer refundPoint= 0;
+        Integer refundPoint = 0;
         Integer amount = null;
         LocalDateTime cancelTime = LocalDateTime.now(this.clock);
         //예약을 취소 가능한 경우 아래 코드 실행
         //5.confirm 이었으면 conceled로 바꾸고, 사용한 포인트를 돌려주고 refund 내역을 남긴다
-        if(reservation.getStatus() == Status.CONFIRMED){
+        if (reservation.getStatus() == Status.CONFIRMED) {
             //*1 예약이 CONFIRMED 되었으면 결제 내역의 PAID 또한 CANCELLED로 수정
             // 계산 내역을 찾지 못하면,, 404 상태코드를 보기 위해 일단은 RESERVATION_NOT_FOUND로 두었습니다
             Payment payment = this.paymentRepository.findByReservationId(reservationId)
@@ -157,16 +162,47 @@ public class ReservationService {
             //결제는 되었는데 포인트를 사용 안한것, 그래서 refund가 동작을 안한것이고
             //PointHistory에 기록이 안되는 것이다. 에러가 아님, 없는경우는 위에서 정한 refundPoint=0을 수정하지 않는다
 
-            if(pointHistory != null)
+            if (pointHistory != null)
                 refundPoint = pointHistory.getAmount();
         }
         //6.예약을 cancelled로 바꾸고 cancelledAt을 기록한다
         reservation.setStatus(Status.CANCELLED);
         reservation.setCancelled_at(cancelTime);
 
-        ReservationCancelledResponse dto = ReservationCancelledResponse.from(reservation,cancelTime,amount,refundPoint);
+        ReservationCancelledResponse dto = ReservationCancelledResponse.from(reservation, cancelTime, amount, refundPoint);
         return ApiResponse.success(dto);
     }
+
+    //9.5 숙소의 예약 목록 조회
+    @Transactional(readOnly = true)
+    public ApiResponse<PageResponse<ReservedListResponse>> getList(Long accommodationId,
+                                                     Status status,
+                                                     Long roomId,
+                                                     Pageable pageable,
+                                                     Long userId) {
+        //USER가 없는경우 404 ErrorCode.USER_NOT_FOUND ->이거는 리팩토링에서 날리고 재상님이 만드신 메서드 사용
+        Users user = this.userRepository.findById(userId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
+        //Host가 아닌경우 403 ErrorCode.FORBIDDEN
+        if (!user.getRole().equals(Role.HOST))
+            throw new BusinessException(ErrorCode.FORBIDDEN);
+        //조회시도하는 유저가 accommodation을 소유하고 있는 유저인지 확인후 아닌경우 403 ErrorCode.NOT_ACCOMMODATION_OWNER
+        Accommodation accommodation = this.accommodationRepository.findById(accommodationId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.ACCOMMODATION_NOT_FOUND));
+        if (!accommodation.getUser().getId().equals(userId))
+            throw new BusinessException(ErrorCode.NOT_ACCOMMODATION_OWNER);
+
+        //숙소Id와 roomId 조회를 통해 해당 숙소의 예약들을 가져온다
+        Page<Reservation> reservationList = this.reservationRepository.
+                findReservationList(accommodationId, roomId, status, PageRequest.of(pageable.getPageNumber(),pageable.getPageSize()));
+
+        Page<ReservedListResponse> dto = reservationList.map(reservation -> ReservedListResponse.from(reservation));
+        return ApiResponse.page(dto);
+
+
+
+    }
+
 
     @Transactional(readOnly = true)
     public Reservation getOrThrow(Long id) {

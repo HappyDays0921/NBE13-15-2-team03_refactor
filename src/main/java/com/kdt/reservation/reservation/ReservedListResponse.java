@@ -18,4 +18,19 @@ public record ReservedListResponse(
         int totalPrice,
         LocalDateTime createdAt
 ) {
+    public static ReservedListResponse from(Reservation reservation){
+        return new ReservedListResponse(
+                reservation.getId(),
+                reservation.getStatus(),
+                new RoomSummary(reservation.getRoom().getId(),
+                        reservation.getRoom().getName()),
+                new GuestSummary(reservation.getUser().getId(),
+                        reservation.getUser().getName()),
+                reservation.getCheck_in_date(),
+                reservation.getCheck_out_date(),
+                reservation.getGuest_count(),
+                reservation.getTotal_price(),
+                reservation.getCreated_at()
+        );
+    }
 }
