@@ -3,9 +3,14 @@ package com.kdt.reservation.accommodation;
 import com.kdt.reservation.accommodation.dto.AccommodationDetailResponse;
 import com.kdt.reservation.accommodation.dto.AccommodationDetailResponse.FeatureInfo;
 import com.kdt.reservation.accommodation.dto.AccommodationDetailResponse.RoomInfo;
+import com.kdt.reservation.accommodation.dto.AccommodationSearchCondition;
+import com.kdt.reservation.accommodation.dto.AccommodationSummaryResponse;
 import com.kdt.reservation.common.Feature;
+import com.kdt.reservation.common.FeatureTarget;
 import com.kdt.reservation.common.exception.BusinessException;
 import com.kdt.reservation.common.exception.ErrorCode;
+import com.kdt.reservation.feature.FeatureRepository;
+import com.kdt.reservation.reservation.Status;
 import com.kdt.reservation.review.ReviewService;
 import com.kdt.reservation.review.ReviewSummary;
 import com.kdt.reservation.room.Room;
@@ -15,13 +20,18 @@ import com.kdt.reservation.room.RoomImage;
 import com.kdt.reservation.room.RoomImageRepository;
 import com.kdt.reservation.room.RoomRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
@@ -42,6 +52,15 @@ public class AccommodationService {
     // 이유: 리뷰를 세고 평균을 내는 규칙(삭제된 리뷰 제외, 소수 첫째 자리 반올림, 리뷰가 없으면 0)을
     //       리뷰 쪽 한 곳에만 두면, 숙소 상세·숙소 목록·리뷰 목록의 숫자가 항상 서로 같게 나온다.
     private final ReviewService reviewService;
+
+    // 아래는 숙소 목록 조회(#36)를 위해 추가한 것들이다.
+    private final AccommodationSearchRepository accommodationSearchRepository;
+    private final FeatureRepository featureRepository;
+
+    // 날짜 조건에서 "예약이 잡혀 있다"고 보는 예약 상태 (명세 6.1)
+    private static final List<Status> ACTIVE_RESERVATION_STATUSES = List.of(Status.PENDING, Status.CONFIRMED);
+    // 편의시설 조건이 없을 때 조회문의 in (...) 자리에 넣는 값. 빈 목록은 넣을 수 없어서 쓰는 자리 채움이다.
+    private static final List<Long> NO_FEATURE_IDS = List.of(-1L);
 
     /**
      * 숙소 상세 조회. (명세 6.2, 이슈 #27)
@@ -156,5 +175,116 @@ public class AccommodationService {
             roomInfos.add(RoomInfo.of(room, roomImageUrls, roomFeatureInfos));
         }
         return roomInfos;
+    }
+
+    // 숙소 목록 조회·필터링 (명세 6.1, 이슈 #36)
+    // 1) 조건에 맞는 숙소 id 를 한 페이지만큼 찾고, 2) 그 숙소들의 대표 이미지·최저가·리뷰 요약을 모아 붙인다.
+    // 둘로 나눈 이유: 조건·정렬·페이징은 id 만으로 처리하고, 나머지 정보는 응답에 나갈 숙소에 대해서만 조회하기 위해서다.
+    @Transactional(readOnly = true)
+    public Page<AccommodationSummaryResponse> getList(AccommodationSearchCondition condition, Pageable pageable) {
+        validatePriceRange(condition);
+        validateDateRange(condition);
+        List<Long> featureIds = validateFeatureIds(condition.featureIds());
+
+        // 정렬은 조회문에 직접 적혀 있으므로 페이지 번호와 크기만 넘긴다.
+        Pageable pageRequest = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize());
+        Page<Long> idPage = searchIds(condition, featureIds, pageRequest);
+
+        Map<Long, AccommodationSummaryResponse> summaryById = getSummaries(idPage.getContent());
+        return idPage.map(summaryById::get);
+    }
+
+    // 최저 가격이 최고 가격보다 크면 400 INVALID_PRICE_RANGE
+    private void validatePriceRange(AccommodationSearchCondition condition) {
+        Integer minPrice = condition.minPrice();
+        Integer maxPrice = condition.maxPrice();
+        if (minPrice != null && maxPrice != null && minPrice > maxPrice) {
+            throw new BusinessException(ErrorCode.INVALID_PRICE_RANGE);
+        }
+    }
+
+    // 체크인·체크아웃은 함께 보내야 하고 체크아웃이 체크인보다 뒤여야 한다. 아니면 400 INVALID_DATE_RANGE
+    private void validateDateRange(AccommodationSearchCondition condition) {
+        LocalDate checkIn = condition.checkIn();
+        LocalDate checkOut = condition.checkOut();
+        if (checkIn == null && checkOut == null) {
+            return;
+        }
+        if (checkIn == null || checkOut == null || !checkOut.isAfter(checkIn)) {
+            throw new BusinessException(ErrorCode.INVALID_DATE_RANGE);
+        }
+    }
+
+    // 편의시설 조건은 실제로 있는 "숙소용" id 만 받는다. 없는 id 나 객실용 id 가 섞이면 400 INVALID_FEATURE
+    // 같은 id 를 여러 번 보내도 한 번으로 센다. 조건이 없으면 빈 목록을 돌려준다.
+    private List<Long> validateFeatureIds(List<Long> featureIds) {
+        if (featureIds == null || featureIds.isEmpty()) {
+            return List.of();
+        }
+        if (featureIds.stream().anyMatch(Objects::isNull)) {
+            throw new BusinessException(ErrorCode.INVALID_FEATURE);
+        }
+        List<Long> distinctIds = featureIds.stream().distinct().toList();
+        List<Feature> features = featureRepository.findAllById(distinctIds);
+        boolean allAccommodationFeatures = features.size() == distinctIds.size()
+                && features.stream().allMatch(feature -> feature.getFeatureTarget() == FeatureTarget.ACCOMMODATION);
+        if (!allAccommodationFeatures) {
+            throw new BusinessException(ErrorCode.INVALID_FEATURE);
+        }
+        return distinctIds;
+    }
+
+    // 조건에 맞는 숙소 id 를 정렬 기준에 맞는 조회로 한 페이지만큼 찾는다.
+    private Page<Long> searchIds(AccommodationSearchCondition condition, List<Long> featureIds, Pageable pageRequest) {
+        // 지역을 빈 값으로 보내면 조건이 없는 것으로 본다.
+        String region = (condition.region() == null || condition.region().isBlank()) ? null : condition.region();
+        boolean featureFilter = !featureIds.isEmpty();
+        List<Long> featureIdsParam = featureFilter ? featureIds : NO_FEATURE_IDS;
+        long featureCount = featureIds.size();
+        boolean roomFilter = condition.hasRoomCondition();
+        boolean dateFilter = condition.hasDateCondition();
+
+        return switch (condition.sort()) {
+            case LATEST -> accommodationSearchRepository.searchIdsLatest(
+                    region, condition.type(), featureFilter, featureIdsParam, featureCount,
+                    roomFilter, condition.minPrice(), condition.maxPrice(), condition.guestCount(),
+                    dateFilter, condition.checkIn(), condition.checkOut(), ACTIVE_RESERVATION_STATUSES, pageRequest);
+            case PRICE_ASC -> accommodationSearchRepository.searchIdsPriceAsc(
+                    region, condition.type(), featureFilter, featureIdsParam, featureCount,
+                    roomFilter, condition.minPrice(), condition.maxPrice(), condition.guestCount(),
+                    dateFilter, condition.checkIn(), condition.checkOut(), ACTIVE_RESERVATION_STATUSES, pageRequest);
+            case PRICE_DESC -> accommodationSearchRepository.searchIdsPriceDesc(
+                    region, condition.type(), featureFilter, featureIdsParam, featureCount,
+                    roomFilter, condition.minPrice(), condition.maxPrice(), condition.guestCount(),
+                    dateFilter, condition.checkIn(), condition.checkOut(), ACTIVE_RESERVATION_STATUSES, pageRequest);
+        };
+    }
+
+    // 숙소 id 목록으로 목록 응답 항목을 만든다. (숙소 id -> 응답 항목)
+    private Map<Long, AccommodationSummaryResponse> getSummaries(List<Long> accommodationIds) {
+        if (accommodationIds.isEmpty()) {
+            return Map.of();
+        }
+
+        // 최저가·대표 이미지 조회 결과의 각 행은 [숙소 id, 값] 두 칸짜리 배열이다.
+        Map<Long, Integer> minPriceById = new HashMap<>();
+        for (Object[] row : accommodationSearchRepository.findMinPrices(accommodationIds)) {
+            minPriceById.put(((Number) row[0]).longValue(), ((Number) row[1]).intValue());
+        }
+        Map<Long, String> thumbnailUrlById = new HashMap<>();
+        for (Object[] row : accommodationSearchRepository.findThumbnails(accommodationIds)) {
+            thumbnailUrlById.put(((Number) row[0]).longValue(), (String) row[1]);
+        }
+        Map<Long, ReviewSummary> reviewById = reviewService.getReviewSummaries(accommodationIds);
+
+        // 판매 중인 객실이나 이미지가 없는 숙소는 위 사전에 없으므로 get 결과가 null 이다. (명세: 없으면 null)
+        Map<Long, AccommodationSummaryResponse> summaryById = new HashMap<>();
+        for (Accommodation accommodation : accommodationRepository.findAllById(accommodationIds)) {
+            Long id = accommodation.getId();
+            ReviewSummary review = reviewById.get(id);
+            summaryById.put(id, AccommodationSummaryResponse.of(accommodation,
+                    thumbnailUrlById.get(id), minPriceById.get(id), review.averageRating(), review.reviewCount()));
+        }
+        return summaryById;
     }
 }
