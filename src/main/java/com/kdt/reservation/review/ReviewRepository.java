@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 public interface ReviewRepository extends JpaRepository<Review, Long> {
@@ -26,6 +27,28 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
                     """
     )
     Page<Review> findByAccommodationId(@Param("accommodationId") Long accommodationId, Pageable pageable);
+
+    @Query(
+            value = """
+                    select r from Review r
+                    join fetch r.accommodation
+                    where r.user.id = :userId
+                      and r.deleted_at is null
+                    """,
+            countQuery = """
+                    select count(r) from Review r
+                    where r.user.id = :userId
+                      and r.deleted_at is null
+                    """
+    )
+    Page<Review> findByUserId(@Param("userId") Long userId, Pageable pageable);
+
+    @Query("""
+            select r from Review r
+            where r.id = :reviewId
+              and r.deleted_at is null
+            """)
+    Optional<Review> findActiveById(@Param("reviewId") Long reviewId);
 
     @Query("""
             select avg(r.rating) from Review r
@@ -49,8 +72,8 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
             SELECT r.reservation.id
             FROM Review r
             WHERE r.reservation.id  in :reservationIds
-            AND r.deleted_at is null
             """)
     Set<Long> findByReservationId(@Param("reservationIds") Set<Long> reservationId);
 
+    boolean existsByReservationId(Long reservationId);
 }
