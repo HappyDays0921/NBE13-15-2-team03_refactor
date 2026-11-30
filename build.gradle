@@ -27,6 +27,7 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-webmvc'
     implementation 'com.google.cloud:google-cloud-storage'
 
+    implementation 'org.springframework.boot:spring-boot-starter-security-oauth2-client'
     compileOnly 'org.projectlombok:lombok'
 
     implementation 'io.jsonwebtoken:jjwt-api:0.12.6'

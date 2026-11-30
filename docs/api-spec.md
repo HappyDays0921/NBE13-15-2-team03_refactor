@@ -44,6 +44,9 @@
 | 23 | 편의시설 필터와 식별자 | 요청과 필터는 `featureId`(숫자)로 받는다. 숙소 목록은 숙소 편의시설로만 거르고, 여러 개를 보내면 모두 가진 숙소만(AND) 포함한다. 객실용 id를 보내면 400 `INVALID_FEATURE`. 수정은 목록 전체 교체 | 6.1, 7, 8 | B |
 | 24 | 예약당 포인트 내역 | 한 예약에 `USE`, `EARN`, `REFUND` 내역은 유형별로 최대 1건이다. 같은 유형을 다시 만들려 하면 500 `POINT_HISTORY_ALREADY_EXISTS` | 9.4, 10.1, 11 | D |
 | 25 | POINT 행 생성 시점 | 회원가입 시 잔액 0인 `POINT` 행을 회원 저장과 같은 트랜잭션에서 만든다. 포인트 사용·적립·환불 때 행이 없으면 500 `POINT_NOT_FOUND` | 3.1, 9.4, 10.1, 11 | D |
+| 26 | 리뷰 작성 시점 | 체크아웃 당일부터 쓸 수 있다(오늘 >= 체크아웃 날짜). 예약에 날짜만 있고 시각이 없어 당일을 포함했다 | 12.1 | D |
+| 27 | 리뷰 제목·본문의 공백 | `title`, `body`는 보내지 않아도 되지만, 보냈다면 빈 문자열이나 공백만으로는 안 된다(400 `INVALID_INPUT`). `imageUrls`의 요소도 같다 | 12.1, 12.4 | D |
+| 28 | 삭제한 리뷰와 `hasReview` | 리뷰를 삭제해도 그 예약의 `hasReview`는 true로 남는다. 그 예약에는 리뷰를 다시 쓸 수 없으므로(16번), false로 돌리면 쓸 수 없는 '리뷰 쓰기'가 화면에 보이게 된다 | 9.2, 12.5 | C, D |
 
 ## 1. 공통
 
@@ -163,7 +166,7 @@
 | 결제 | 409 | `INSUFFICIENT_POINT` | 보유 포인트 부족 |
 | 결제 | 500 | `POINT_HISTORY_ALREADY_EXISTS` | 같은 예약에 같은 유형(`USE`, `EARN`, `REFUND`)의 포인트 내역이 이미 있음. 서버 오류이며 정상 흐름에서는 나오지 않는다 |
 | 결제 | 500 | `POINT_NOT_FOUND` | 회원의 `POINT` 행이 없음. 가입 시 만들므로 서버 오류이며 정상 흐름에서는 나오지 않는다 |
-| 리뷰 | 400 | `REVIEW_NOT_ALLOWED` | 예약이 CONFIRMED가 아니거나 체크아웃 전 |
+| 리뷰 | 400 | `REVIEW_NOT_ALLOWED` | 예약이 CONFIRMED가 아니거나 체크아웃 날짜 전 |
 | 리뷰 | 403 | `NOT_REVIEW_AUTHOR` | 다른 사람의 리뷰 |
 | 리뷰 | 404 | `REVIEW_NOT_FOUND` | 리뷰가 없거나 삭제됨 |
 | 리뷰 | 409 | `REVIEW_ALREADY_EXISTS` | 같은 예약에 리뷰가 이미 있음 |
@@ -1117,7 +1120,7 @@ Set-Cookie: refreshToken=; Path=/api/auth; Max-Age=0; HttpOnly; SameSite=Strict
 | `checkOutDate` | date | 체크아웃 날짜 |
 | `guestCount` | int | 인원 |
 | `totalPrice` | int | 총 금액 |
-| `hasReview` | boolean | 이 예약에 리뷰를 썼는지 |
+| `hasReview` | boolean | 이 예약에 리뷰를 썼는지. 삭제한 리뷰도 쓴 것으로 본다 |
 | `createdAt` | datetime | 예약 생성 일시 |
 
 ```json
@@ -1472,9 +1475,9 @@ PENDING 예약을 결제하고 예약을 확정한다.
 |---|---|---|---|
 | `reservationId` | long | 필수 | 내 예약 |
 | `rating` | int | 필수 | 1~5 |
-| `title` | string | 선택 | 100자 이하 |
-| `body` | string | 선택 | 2000자 이하 |
-| `imageUrls` | array | 선택 | 12.6이 돌려준 URL. 최대 5개 |
+| `title` | string | 선택 | 100자 이하. 빈 문자열이나 공백만은 불가 |
+| `body` | string | 선택 | 2000자 이하. 빈 문자열이나 공백만은 불가 |
+| `imageUrls` | array | 선택 | 12.6이 돌려준 URL. 최대 5개. 빈 문자열 요소는 불가 |
 
 ```json
 {
@@ -1488,8 +1491,8 @@ PENDING 예약을 결제하고 예약을 확정한다.
 
 **처리 규칙**
 
-- 예약이 `CONFIRMED`이고 체크아웃 날짜가 지났을 때만 쓸 수 있다.
-- 예약 1건에 리뷰는 1개다.
+- 예약이 `CONFIRMED`이고 오늘이 체크아웃 날짜이거나 그 이후일 때만 쓸 수 있다. 체크아웃 당일부터 쓸 수 있다.
+- 예약 1건에 리뷰는 1개다. 삭제한 리뷰가 있는 예약에도 다시 쓸 수 없다(409 `REVIEW_ALREADY_EXISTS`).
 - `accommodation_id`는 요청으로 받지 않고 예약의 객실에서 찾아 저장한다.
 
 **응답 201**
@@ -1568,7 +1571,10 @@ PENDING 예약을 결제하고 예약을 확정한다.
 
 `GET /api/reviews/me` · 권한: 로그인
 
-내가 쓴 리뷰를 최신순으로 돌려준다. 쿼리 파라미터는 `page`, `size`다.
+내가 쓴 리뷰를 최신순으로 돌려준다. 작성 일시가 같으면 리뷰 ID가 큰 것이 먼저다. 쿼리 파라미터는 `page`, `size`다.
+
+- 삭제한 리뷰는 나오지 않는다.
+- 숙소가 삭제된 뒤에도 그 숙소에 쓴 리뷰는 나온다.
 
 **응답 200** `data.content[]`
 
@@ -1592,14 +1598,18 @@ PENDING 예약을 결제하고 예약을 확정한다.
 
 보낸 필드만 바꾼다. `imageUrls`를 보내면 기존 이미지 목록 전체를 보낸 목록으로 교체한다.
 
+- 보내지 않은 필드와 null로 보낸 필드는 바꾸지 않는다. 그래서 제목과 본문을 비울 수는 없다.
+- `imageUrls`를 빈 배열로 보내면 이미지를 모두 지운다.
+- 수정에 성공하면 바뀐 값이 없어도 `updatedAt`을 갱신한다.
+
 **요청 본문** (모두 선택, 1개 이상 필요)
 
 | 필드 | 타입 | 검증 |
 |---|---|---|
 | `rating` | int | 1~5 |
-| `title` | string | 100자 이하 |
-| `body` | string | 2000자 이하 |
-| `imageUrls` | array | 최대 5개 |
+| `title` | string | 100자 이하. 빈 문자열이나 공백만은 불가 |
+| `body` | string | 2000자 이하. 빈 문자열이나 공백만은 불가 |
+| `imageUrls` | array | 최대 5개. 빈 문자열 요소는 불가 |
 
 **응답 200** `data`: 수정된 리뷰. 12.3의 필드와 `updatedAt`.
 
@@ -1610,6 +1620,9 @@ PENDING 예약을 결제하고 예약을 확정한다.
 `DELETE /api/reviews/{id}` · 권한: 본인
 
 soft delete다. 삭제한 리뷰는 목록과 평균 평점 계산에서 빠진다.
+
+- 삭제해도 같은 예약에는 리뷰를 다시 쓸 수 없다(12.1).
+- 내 예약 목록(9.2)의 `hasReview`는 삭제 후에도 true로 남는다.
 
 **응답 200**: `data`는 null.
 
