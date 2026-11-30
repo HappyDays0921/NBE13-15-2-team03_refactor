@@ -1,9 +1,11 @@
 package com.kdt.reservation.room;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 public interface RoomRepository extends JpaRepository<Room,Long> {
@@ -27,4 +29,24 @@ public interface RoomRepository extends JpaRepository<Room,Long> {
      */
     @Query("select r from Room r where r.accommodation.id = :accommodationId and r.deleted_at is null order by r.id asc")
     List<Room> findActiveByAccommodationId(@Param("accommodationId") Long accommodationId);
+
+
+    /**
+     * [회원 탈퇴용 - A 임재상 추가] 이 호스트의 숙소에 속한 객실을 전부 soft delete (api-spec 5.4 HOST)
+     * UserService.withdraw 에서 HOST 가 탈퇴할 때 호출한다
+     * - 객실에는 주인(host_id) 칸이 없어서, 괄호 안에서 "이 호스트의 숙소 id 목록"을 먼저 구하고
+     *   그 숙소들에 속한 객실을 삭제 표시한다
+     * - @Modifying, updated_at 직접 기록 이유는 AccommodationRepository.softDeleteAllByHostId 와 같습니다
+     * @return 값은 삭제 표시된 객실 개수가 보입니다
+     */
+    @Modifying
+    @Query("""
+            update Room r
+            set r.deleted_at = :now, r.updated_at = :now
+            where r.deleted_at is null
+              and r.accommodation.id in (
+                  select a.id from Accommodation a where a.user.id = :hostId
+              )
+            """)
+    int softDeleteAllByHostId(@Param("hostId") Long hostId, @Param("now") LocalDateTime now);
 }
