@@ -120,8 +120,27 @@ public class ReservationService {
 
     }
 
-    //9.4 예약 취소
+    //9.3 예약 상세
     @Transactional(readOnly = true)
+    public ApiResponse<ReservationResponse> findReservationDetail(Long reservationId, Long userId){
+        Reservation reservation = this.reservationRepository.findById(reservationId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESERVATION_NOT_FOUND));
+        //예약자 본인이거나 숙소를 등록한 host이면 볼 수 있다
+        if(!reservation.getUser().getId().equals(userId)
+        &&!reservation.getRoom().getAccommodation().getUser().getId().equals(userId))
+            throw new BusinessException(ErrorCode.RESERVATION_ACCESS_DENIED);
+        //결제내역을 확인하는데 만약없으면 null(pending)
+        Payment payment = this.paymentRepository.findByReservationId(reservationId).orElse(null);
+        PointHistory pointHistory  = this.pointHistoryRepository.findByReservationIdAndPointType(reservationId,PointType.USE).orElse(null);
+        int night = (int)ChronoUnit.DAYS.between(reservation.getCheck_in_date(),reservation.getCheck_out_date());
+
+        ReservationResponse dto = ReservationResponse.from(reservation,night,payment,pointHistory);
+        return ApiResponse.success(dto);
+    }
+
+
+    //9.4 예약 취소
+    @Transactional
     public ApiResponse<ReservationCancelledResponse> cancel(Long reservationId, Long userId) {
         //1.예약을 검색
         Reservation reservation = this.reservationRepository.findById(reservationId)
