@@ -6,6 +6,7 @@ import com.kdt.reservation.common.exception.BusinessException;
 import com.kdt.reservation.common.exception.ErrorCode;
 import com.kdt.reservation.point.PointService;
 import com.kdt.reservation.user.Role;
+import com.kdt.reservation.user.SocialTempValues;
 import com.kdt.reservation.user.UserRepository;
 import com.kdt.reservation.user.Users;
 import io.jsonwebtoken.Claims;
@@ -140,6 +141,34 @@ public class AuthService {
      */
     public void logout(Long userId) {
         refreshTokenStore.delete(userId);
+    }
+
+    /**
+     * 소셜 로그인 토큰 발급 (api-spec 4.2). OAuth2LoginSuccessHandler 에서 호출
+     * 비밀번호 확인은 제공자가 이미 했으니, 토큰 발급·저장만 일반 로그인과 같게 한다
+     */
+    public SocialLoginResult socialLogin(Long userId, boolean isNewUser) {
+        Users user = userRepository.findById(userId)
+                .filter(u -> !u.isDeleted())
+                .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
+
+        String accessToken = jwtProvider.createAccessToken(user.getId(), user.getRole());
+        String refreshToken = jwtProvider.createRefreshToken(user.getId());
+        refreshTokenStore.save(user.getId(), refreshToken);
+
+        // 둘 다 진짜 값으로 채웠으면 프로필 완성 (5.2 로 채우면 다음 로그인부터 true)
+        boolean profileCompleted = !SocialTempValues.isTempPhone(user.getPhone())
+                && !SocialTempValues.isTempBirthDate(user.getBirth_date());
+
+        SocialLoginResponse response = new SocialLoginResponse(
+                "Bearer",
+                accessToken,
+                jwtProvider.getAccessSeconds(),
+                new LoginResponse.UserInfo(user.getId(), user.getNickname(), user.getRole()),
+                isNewUser,
+                profileCompleted);
+
+        return new SocialLoginResult(response, refreshToken);
     }
 
     // 로그인 실패 예외. 두 군데서 써서 메서드로 뺐다
