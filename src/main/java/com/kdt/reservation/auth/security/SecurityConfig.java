@@ -2,6 +2,9 @@ package com.kdt.reservation.auth.security;
 
 import com.kdt.reservation.auth.jwt.JwtAuthenticationFilter;
 import com.kdt.reservation.auth.jwt.JwtProvider;
+import com.kdt.reservation.auth.oauth.CustomOAuth2UserService;
+import com.kdt.reservation.auth.oauth.OAuth2LoginFailureHandler;
+import com.kdt.reservation.auth.oauth.OAuth2LoginSuccessHandler;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -25,7 +28,11 @@ public class SecurityConfig {
     private final JwtAccessDeniedHandler accessDeniedHandler;
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http,
+            CustomOAuth2UserService customOAuth2UserService,
+            OAuth2LoginSuccessHandler oAuth2LoginSuccessHandler,
+            OAuth2LoginFailureHandler oAuth2LoginFailureHandler
+    ) throws Exception {
         http
                 // 토큰을 헤더로 보내므로 CSRF 방어 불필요
                 .csrf(AbstractHttpConfigurer::disable)
@@ -74,8 +81,13 @@ public class SecurityConfig {
                 // 스프링 기본 로그인 필터보다 앞에 JWT 필터 배치
                 .addFilterBefore(new JwtAuthenticationFilter(jwtProvider), UsernamePasswordAuthenticationFilter.class);
 
-        // TODO 소셜 로그인: oauth2-client 의존성, 설정 추가 후
-        // http.oauth2Login(...)
+        // 소셜 로그인 (api-spec 4장)
+        // /oauth2/authorization/{provider} → 제공자 로그인 → /login/oauth2/code/{provider} 는 스프링이 처리하고
+        // 우리는 사용자 정보 처리(userService)와 성공·실패 응답만 연결한다
+        http.oauth2Login(oauth -> oauth
+                .userInfoEndpoint(userInfo -> userInfo.userService(customOAuth2UserService))
+                .successHandler(oAuth2LoginSuccessHandler)
+                .failureHandler(oAuth2LoginFailureHandler));
 
         return http.build();
     }

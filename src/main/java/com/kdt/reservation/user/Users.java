@@ -114,4 +114,15 @@ public class Users {
     public void withdraw() {
         this.deleted_at = LocalDateTime.now();
     }
+
+
+    /**
+     * 소셜 가입용 생성 메서드 (api-spec 4.2, 0-1 4번)
+     * 이름과 닉네임은 제공자가 준 닉네임, 역할은 GUEST 고정.
+     * 아이디 비밀번호 전화번호 생년월일은 NOT NULL 이라 서버가 만든 임시 값을 받는다.
+     */
+    public static Users createSocial(String loginId, String encodedPassword, String nickname,
+                                     String tempPhone, LocalDate tempBirthDate) {
+        return new Users(loginId, encodedPassword, nickname, nickname, tempPhone, tempBirthDate, Role.GUEST);
+    }
 }

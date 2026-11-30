@@ -35,58 +35,58 @@ public class ReservationService {
 
     //9.1 예약 생성
     @Transactional
-    public ApiResponse<CreateReservationResponse> create(CreateReservationRequest request,Long userId){
+    public ApiResponse<CreateReservationResponse> create(CreateReservationRequest request, Long userId) {
         //방 찾기
         //방이 없는경우 ROOM_NOT_FOUND 예외처리 (예외 아직 미구현상태, 이름 수정 필요)
         Room room = this.roomRepository.findById(request.roomId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.ROOM_NOT_FOUND));
         //삭제된 방인경우 deleted_at 값이 존재하므로 null이 아니면 ROOM_NOT_AVAILABLE
-        if (room.getDeleted_at() !=null)
+        if (room.getDeleted_at() != null)
             throw new BusinessException(ErrorCode.ROOM_NOT_AVAILABLE);
 
         //예약인원이 최대 수용인원보다 많을경우
-        if(request.guestCount()>room.getMax_capacity())
+        if (request.guestCount() > room.getMax_capacity())
             throw new BusinessException(ErrorCode.GUEST_COUNT_EXCEEDED);
 
         //LocalDateTime은 년/월/일/시간/분/초 가 각각 객체라서 int로 뽑으면 안된다고 합니다
         //그렇기에 ChoroUnit.DAYS.between()을 사용하였습니다
-        int nights = (int)ChronoUnit.DAYS.between(request.checkInDate(),request.checkOutDate());
+        int nights = (int) ChronoUnit.DAYS.between(request.checkInDate(), request.checkOutDate());
 
         //초과인원은 입력받은인원-statndard수용인원으로 계산하였습니다
-        int extraPerson= request.guestCount() - room.getStandard_capacity();
+        int extraPerson = request.guestCount() - room.getStandard_capacity();
         //추가인원이 없는경우 0으로 처리하여 추가요금계산을 처리했습니다.
-        if(extraPerson<0)
-            extraPerson=0;
+        if (extraPerson < 0)
+            extraPerson = 0;
         LocalDateTime createtime = LocalDateTime.now();
         LocalDateTime deadline = createtime.plusMinutes(10);
 
         int totalprice = room.getPrice() * nights
-                + room.getExtra_person_fee()*extraPerson*nights;
+                + room.getExtra_person_fee() * extraPerson * nights;
         //반환시켜줘야할 DTO 내용
         //reservationId, status, totalPrice,nights,paymentDeadline
 
         //User
         Users user = this.userRepository.findById(userId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
-        Reservation reservation = new Reservation(user,room,request.guestCount(),totalprice,Status.PENDING,
-                request.checkInDate(),request.checkOutDate(),createtime);
+        Reservation reservation = new Reservation(user, room, request.guestCount(), totalprice, Status.PENDING,
+                request.checkInDate(), request.checkOutDate(), createtime);
 
         Reservation saved = this.reservationRepository.save(reservation);
 
-        CreateReservationResponse dto = CreateReservationResponse.from(saved,nights,deadline);
+        CreateReservationResponse dto = CreateReservationResponse.from(saved, nights, deadline);
         return ApiResponse.created(dto);
 
     }
 
     //9.2 내 예약 목록
     @Transactional(readOnly = true)
-    public ApiResponse<PageResponse<MyReservationListResponse>> findMyReservations(Long userId, Status status, Pageable pageable){
+    public ApiResponse<PageResponse<MyReservationListResponse>> findMyReservations(Long userId, Status status, Pageable pageable) {
         //내 예약이 존재 하는지 먼저 확인, 없으면 일단 401 UNAUTHORIZED
         Users user = this.userRepository.findById(userId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
         //status가 null인경우
         //if(status == null)
-            //throw new BusinessException(ErrorCode.INVALID_INPUT);
+        //throw new BusinessException(ErrorCode.INVALID_INPUT);
 
         //로직
 
@@ -96,15 +96,15 @@ public class ReservationService {
         List<Reservation> reservationList = allByUserId.getContent();
         Set<Long> idSet = new HashSet<>();
         //리뷰 조회를 위한 set
-        for(Reservation reservation: reservationList){
+        for (Reservation reservation : reservationList) {
             idSet.add(reservation.getId());
         }
         //리뷰가 있는 id들을 모아놓은 List
         Set<Long> hasReviewList = this.reviewRepository.findByReservationId(idSet);
 
         Page<MyReservationListResponse> dto = allByUserId.map(reservation ->
-                MyReservationListResponse.from(reservation,hasReviewList.contains(reservation.getId())));
-       return ApiResponse.page(dto);
+                MyReservationListResponse.from(reservation, hasReviewList.contains(reservation.getId())));
+        return ApiResponse.page(dto);
 
 
     }
@@ -134,8 +134,9 @@ public class ReservationService {
 //                this.paymentRepository.findByReservationId(reservationId)
 //                        .orElse(null);
 //
-////                int nights = (int)ChronoUnit.DAYS.between(reservation.getCheck_in_date(),reservation.getCheck_out_date());
-////                ReservationResponse.from(reservation,nights,)
+
+    ////                int nights = (int)ChronoUnit.DAYS.between(reservation.getCheck_in_date(),reservation.getCheck_out_date());
+    ////                ReservationResponse.from(reservation,nights,)
 //                //반환형태에 맞게 DTO로 포장하여 ApiResponse에 담아 return
 //            }
 //            //2.2없는경우 403 RESERVATION_ACCESS_DENIED
@@ -147,4 +148,9 @@ public class ReservationService {
 //        //4.1검증 성공인경우 반환형태에 맞게 DTO로 포장하여 ApiResponse에 담아 return
 //        //4.2검증 실패인경우 403 RESERVATION_ACCESS_DENIED
 //    }
+    @Transactional(readOnly = true)
+    public Reservation getOrThrow(Long id) {
+        return this.reservationRepository.findById(id)
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESERVATION_NOT_FOUND));
+    }
 }
