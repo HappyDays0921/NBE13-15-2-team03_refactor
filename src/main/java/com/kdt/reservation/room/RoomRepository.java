@@ -49,4 +49,24 @@ public interface RoomRepository extends JpaRepository<Room,Long> {
               )
             """)
     int softDeleteAllByHostId(@Param("hostId") Long hostId, @Param("now") LocalDateTime now);
+
+    // 숙소별 삭제되지 않은 객실 수 (명세 7.1 roomCount). 각 행은 [숙소 id, 객실 수] 이고, 객실이 없는 숙소는 결과에 없다.
+    @Query("""
+            select r.accommodation.id, count(r) from Room r
+            where r.accommodation.id in :accommodationIds
+              and r.deleted_at is null
+            group by r.accommodation.id
+            """)
+    List<Object[]> countActiveByAccommodationIds(@Param("accommodationIds") List<Long> accommodationIds);
+
+    // 숙소를 삭제할 때 소속 객실도 함께 soft delete 한다 (명세 7.4). 이미 삭제된 객실은 건드리지 않는다.
+    @Modifying
+    @Query("""
+            update Room r
+            set r.deleted_at = :now, r.updated_at = :now
+            where r.accommodation.id = :accommodationId
+              and r.deleted_at is null
+            """)
+    int softDeleteAllByAccommodationId(@Param("accommodationId") Long accommodationId,
+                                       @Param("now") LocalDateTime now);
 }
