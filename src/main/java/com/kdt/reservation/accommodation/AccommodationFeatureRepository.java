@@ -2,6 +2,7 @@ package com.kdt.reservation.accommodation;
 
 import com.kdt.reservation.common.Feature;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -32,4 +33,9 @@ public interface AccommodationFeatureRepository extends JpaRepository<Accommodat
      */
     @Query("select af.feature from AccommodationFeature af where af.accommodation.id = :accommodationId order by af.feature.id asc")
     List<Feature> findFeaturesByAccommodationId(@Param("accommodationId") Long accommodationId);
+
+    // 숙소의 편의시설 연결을 모두 지운다. 수정에서 편의시설 목록을 통째로 교체할 때 쓴다. (명세 7.3)
+    @Modifying
+    @Query("delete from AccommodationFeature af where af.accommodation.id = :accommodationId")
+    int deleteAllByAccommodationId(@Param("accommodationId") Long accommodationId);
 }

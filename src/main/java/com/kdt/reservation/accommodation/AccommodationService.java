@@ -1,10 +1,15 @@
 package com.kdt.reservation.accommodation;
 
+import com.kdt.reservation.accommodation.dto.AccommodationCreateRequest;
+import com.kdt.reservation.accommodation.dto.AccommodationCreateResponse;
 import com.kdt.reservation.accommodation.dto.AccommodationDetailResponse;
 import com.kdt.reservation.accommodation.dto.AccommodationDetailResponse.FeatureInfo;
 import com.kdt.reservation.accommodation.dto.AccommodationDetailResponse.RoomInfo;
 import com.kdt.reservation.accommodation.dto.AccommodationSearchCondition;
 import com.kdt.reservation.accommodation.dto.AccommodationSummaryResponse;
+import com.kdt.reservation.accommodation.dto.AccommodationUpdateRequest;
+import com.kdt.reservation.accommodation.dto.AccommodationUpdateResponse;
+import com.kdt.reservation.accommodation.dto.MyAccommodationResponse;
 import com.kdt.reservation.common.Feature;
 import com.kdt.reservation.common.FeatureTarget;
 import com.kdt.reservation.common.exception.BusinessException;
@@ -19,6 +24,8 @@ import com.kdt.reservation.room.RoomFeatureRepository;
 import com.kdt.reservation.room.RoomImage;
 import com.kdt.reservation.room.RoomImageRepository;
 import com.kdt.reservation.room.RoomRepository;
+import com.kdt.reservation.user.UserService;
+import com.kdt.reservation.user.Users;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -27,6 +34,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -61,6 +69,9 @@ public class AccommodationService {
     private static final List<Status> ACTIVE_RESERVATION_STATUSES = List.of(Status.PENDING, Status.CONFIRMED);
     // 편의시설 조건이 없을 때 조회문의 in (...) 자리에 넣는 값. 빈 목록은 넣을 수 없어서 쓰는 자리 채움이다.
     private static final List<Long> NO_FEATURE_IDS = List.of(-1L);
+
+    // 아래는 숙소 관리(#38~#41)를 위해 추가한 것이다. 등록할 때 토큰의 회원을 호스트로 저장하려고 쓴다.
+    private final UserService userService;
 
     /**
      * 숙소 상세 조회. (명세 6.2, 이슈 #27)
@@ -215,9 +226,14 @@ public class AccommodationService {
         }
     }
 
-    // 편의시설 조건은 실제로 있는 "숙소용" id 만 받는다. 없는 id 나 객실용 id 가 섞이면 400 INVALID_FEATURE
-    // 같은 id 를 여러 번 보내도 한 번으로 센다. 조건이 없으면 빈 목록을 돌려준다.
+    // 편의시설 조건은 실제로 있는 "숙소용" id 만 받는다. 같은 id 를 여러 번 보내도 한 번으로 센다.
     private List<Long> validateFeatureIds(List<Long> featureIds) {
+        return findAccommodationFeatures(featureIds).stream().map(Feature::getId).toList();
+    }
+
+    // 편의시설 id 목록을 "숙소용" 편의시설로 바꿔 돌려준다. 목록 조회 조건과 숙소 등록·수정에서 함께 쓴다.
+    // 없는 id 나 객실용 id 가 섞이면 400 INVALID_FEATURE. 중복 id 는 한 번으로 치고, 보내지 않았으면 빈 목록이다.
+    private List<Feature> findAccommodationFeatures(List<Long> featureIds) {
         if (featureIds == null || featureIds.isEmpty()) {
             return List.of();
         }
@@ -231,7 +247,7 @@ public class AccommodationService {
         if (!allAccommodationFeatures) {
             throw new BusinessException(ErrorCode.INVALID_FEATURE);
         }
-        return distinctIds;
+        return features;
     }
 
     // 조건에 맞는 숙소 id 를 정렬 기준에 맞는 조회로 한 페이지만큼 찾는다.
@@ -271,10 +287,7 @@ public class AccommodationService {
         for (Object[] row : accommodationSearchRepository.findMinPrices(accommodationIds)) {
             minPriceById.put(((Number) row[0]).longValue(), ((Number) row[1]).intValue());
         }
-        Map<Long, String> thumbnailUrlById = new HashMap<>();
-        for (Object[] row : accommodationSearchRepository.findThumbnails(accommodationIds)) {
-            thumbnailUrlById.put(((Number) row[0]).longValue(), (String) row[1]);
-        }
+        Map<Long, String> thumbnailUrlById = findThumbnailUrls(accommodationIds);
         Map<Long, ReviewSummary> reviewById = reviewService.getReviewSummaries(accommodationIds);
 
         // 판매 중인 객실이나 이미지가 없는 숙소는 위 사전에 없으므로 get 결과가 null 이다. (명세: 없으면 null)
@@ -286,5 +299,159 @@ public class AccommodationService {
                     thumbnailUrlById.get(id), minPriceById.get(id), review.averageRating(), review.reviewCount()));
         }
         return summaryById;
+    }
+
+    // 숙소별 대표 이미지 주소. (숙소 id -> 주소) 이미지가 없는 숙소는 들어 있지 않다.
+    private Map<Long, String> findThumbnailUrls(List<Long> accommodationIds) {
+        Map<Long, String> thumbnailUrlById = new HashMap<>();
+        for (Object[] row : accommodationSearchRepository.findThumbnails(accommodationIds)) {
+            thumbnailUrlById.put(((Number) row[0]).longValue(), (String) row[1]);
+        }
+        return thumbnailUrlById;
+    }
+
+    // 내 숙소 목록 (명세 7.1, 이슈 #41). 토큰의 회원이 등록한 숙소를 최신순으로 돌려준다.
+    @Transactional(readOnly = true)
+    public Page<MyAccommodationResponse> getMyList(Long userId, Pageable pageable) {
+        // 정렬은 조회문에 직접 적혀 있으므로 페이지 번호와 크기만 넘긴다.
+        Pageable pageRequest = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize());
+        Page<Accommodation> page = accommodationRepository.findActiveByHostId(userId, pageRequest);
+
+        List<Long> accommodationIds = page.getContent().stream().map(Accommodation::getId).toList();
+        if (accommodationIds.isEmpty()) {
+            return page.map(accommodation -> MyAccommodationResponse.of(accommodation, null, 0));
+        }
+
+        Map<Long, String> thumbnailUrlById = findThumbnailUrls(accommodationIds);
+        // 객실 수 조회 결과의 각 행은 [숙소 id, 객실 수] 이다. 객실이 없는 숙소는 결과에 없으므로 0 으로 본다.
+        Map<Long, Long> roomCountById = new HashMap<>();
+        for (Object[] row : roomRepository.countActiveByAccommodationIds(accommodationIds)) {
+            roomCountById.put(((Number) row[0]).longValue(), ((Number) row[1]).longValue());
+        }
+
+        return page.map(accommodation -> MyAccommodationResponse.of(accommodation,
+                thumbnailUrlById.get(accommodation.getId()),
+                roomCountById.getOrDefault(accommodation.getId(), 0L)));
+    }
+
+    // 숙소 등록 (명세 7.2, 이슈 #38). 호스트는 요청으로 받지 않고 토큰의 회원으로 저장한다.
+    @Transactional
+    public AccommodationCreateResponse create(Long userId, AccommodationCreateRequest request) {
+        Users host = userService.findActiveUser(userId);
+        List<Feature> features = findAccommodationFeatures(request.featureIds());
+
+        Accommodation accommodation = new Accommodation();
+        accommodation.setUser(host);
+        accommodation.setName(request.name().strip());
+        accommodation.setDescription(request.description());
+        accommodation.setType(request.type());
+        accommodation.setRegion(request.region().name());
+        accommodation.setAddress(request.address().strip());
+        accommodation.setAddress_detail(request.addressDetail().strip());
+        accommodationRepository.save(accommodation);
+
+        saveImages(accommodation, request.imageUrls());
+        saveFeatures(accommodation, features);
+        return new AccommodationCreateResponse(accommodation.getId());
+    }
+
+    // 숙소 수정 (명세 7.3, 이슈 #39). 보낸 필드만 바꾸고, 이미지·편의시설은 보낸 목록으로 통째로 교체한다.
+    @Transactional
+    public AccommodationUpdateResponse update(Long userId, Long accommodationId, AccommodationUpdateRequest request) {
+        // 보낸 필드가 하나도 없으면 400 (명세: 1개 이상 필요)
+        if (request.isEmpty()) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT);
+        }
+        Accommodation accommodation = getOwnedAccommodation(userId, accommodationId);
+        // 편의시설은 기존 목록을 지우기 전에 먼저 확인한다. null 이면 보내지 않은 것이다.
+        List<Feature> features = request.featureIds() == null ? null : findAccommodationFeatures(request.featureIds());
+
+        if (request.name() != null) {
+            accommodation.setName(request.name().strip());
+        }
+        if (request.description() != null) {
+            accommodation.setDescription(request.description());
+        }
+        if (request.type() != null) {
+            accommodation.setType(request.type());
+        }
+        if (request.region() != null) {
+            accommodation.setRegion(request.region().name());
+        }
+        if (request.address() != null) {
+            accommodation.setAddress(request.address().strip());
+        }
+        if (request.addressDetail() != null) {
+            accommodation.setAddress_detail(request.addressDetail().strip());
+        }
+        if (request.imageUrls() != null) {
+            accommodationImageRepository.deleteAllByAccommodationId(accommodationId);
+            saveImages(accommodation, request.imageUrls());
+        }
+        if (features != null) {
+            accommodationFeatureRepository.deleteAllByAccommodationId(accommodationId);
+            saveFeatures(accommodation, features);
+        }
+
+        // 이미지·편의시설만 바꿔도 수정 시각이 바뀌도록 직접 기록하고, 응답에 담기 전에 DB 에 반영한다.
+        accommodation.setUpdated_at(LocalDateTime.now());
+        accommodationRepository.saveAndFlush(accommodation);
+
+        List<String> imageUrls = accommodationImageRepository.findUrlsByAccommodationId(accommodationId);
+        List<FeatureInfo> featureInfos = accommodationFeatureRepository.findFeaturesByAccommodationId(accommodationId)
+                .stream().map(FeatureInfo::of).toList();
+        return AccommodationUpdateResponse.of(accommodation, imageUrls, featureInfos);
+    }
+
+    // 숙소 삭제 (명세 7.4, 이슈 #40). soft delete 이며 소속 객실도 함께 삭제 처리한다.
+    @Transactional
+    public void delete(Long userId, Long accommodationId) {
+        Accommodation accommodation = getOwnedAccommodation(userId, accommodationId);
+        // 체크아웃 전인 PENDING·CONFIRMED 예약이 하나라도 있으면 삭제를 거절한다.
+        if (accommodationRepository.existsActiveReservation(accommodationId, ACTIVE_RESERVATION_STATUSES, LocalDate.now())) {
+            throw new BusinessException(ErrorCode.ACCOMMODATION_HAS_ACTIVE_RESERVATION);
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+        roomRepository.softDeleteAllByAccommodationId(accommodationId, now);
+        accommodation.setDeleted_at(now);
+    }
+
+    // 삭제되지 않은 숙소를 찾고, 요청한 회원이 그 숙소의 호스트인지 확인한다.
+    // 없으면 404 ACCOMMODATION_NOT_FOUND, 남의 숙소면 403 NOT_ACCOMMODATION_OWNER
+    private Accommodation getOwnedAccommodation(Long userId, Long accommodationId) {
+        Accommodation accommodation = accommodationRepository.findActiveById(accommodationId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.ACCOMMODATION_NOT_FOUND));
+        if (!accommodation.getUser().getId().equals(userId)) {
+            throw new BusinessException(ErrorCode.NOT_ACCOMMODATION_OWNER);
+        }
+        return accommodation;
+    }
+
+    // 이미지 주소를 보낸 순서대로 저장한다. id 가 순서대로 매겨지므로 첫 번째가 대표 이미지가 된다.
+    private void saveImages(Accommodation accommodation, List<String> imageUrls) {
+        if (imageUrls == null || imageUrls.isEmpty()) {
+            return;
+        }
+        List<AccommodationImage> images = new ArrayList<>();
+        for (String imageUrl : imageUrls) {
+            AccommodationImage image = new AccommodationImage();
+            image.setAccommodation(accommodation);
+            image.setUrl(imageUrl);
+            images.add(image);
+        }
+        accommodationImageRepository.saveAll(images);
+    }
+
+    // 숙소와 편의시설을 연결해 저장한다.
+    private void saveFeatures(Accommodation accommodation, List<Feature> features) {
+        if (features.isEmpty()) {
+            return;
+        }
+        List<AccommodationFeature> accommodationFeatures = new ArrayList<>();
+        for (Feature feature : features) {
+            accommodationFeatures.add(new AccommodationFeature(accommodation, feature));
+        }
+        accommodationFeatureRepository.saveAll(accommodationFeatures);
     }
 }

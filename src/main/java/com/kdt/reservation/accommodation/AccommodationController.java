@@ -1,16 +1,23 @@
 package com.kdt.reservation.accommodation;
 
+import com.kdt.reservation.accommodation.dto.AccommodationCreateRequest;
+import com.kdt.reservation.accommodation.dto.AccommodationCreateResponse;
 import com.kdt.reservation.accommodation.dto.AccommodationDetailResponse;
 import com.kdt.reservation.accommodation.dto.AccommodationSearchCondition;
 import com.kdt.reservation.accommodation.dto.AccommodationSummaryResponse;
+import com.kdt.reservation.accommodation.dto.AccommodationUpdateRequest;
+import com.kdt.reservation.accommodation.dto.AccommodationUpdateResponse;
+import com.kdt.reservation.accommodation.dto.MyAccommodationResponse;
 import com.kdt.reservation.common.response.ApiResponse;
 import com.kdt.reservation.common.response.PageResponse;
 import com.kdt.reservation.review.ReviewService;
 import com.kdt.reservation.review.ReviewSort;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
@@ -72,5 +79,35 @@ public class AccommodationController {
         AccommodationSearchCondition condition = new AccommodationSearchCondition(
                 region, type, featureIds, minPrice, maxPrice, guestCount, checkIn, checkOut, sort);
         return ApiResponse.page(accommodationService.getList(condition, pageable));
+    }
+
+    // 내 숙소 목록. GET /api/accommodations/me (명세 7.1, 권한: HOST)
+    // "/me" 는 고정 경로라 "/{id}" 보다 먼저 매칭된다.
+    @GetMapping("/me")
+    public ApiResponse<PageResponse<MyAccommodationResponse>> getMyList(@AuthenticationPrincipal Long userId,
+                                                                       Pageable pageable) {
+        return ApiResponse.page(accommodationService.getMyList(userId, pageable));
+    }
+
+    // 숙소 등록. POST /api/accommodations (명세 7.2, 권한: HOST)
+    @PostMapping
+    public ApiResponse<AccommodationCreateResponse> create(@AuthenticationPrincipal Long userId,
+                                                           @Valid @RequestBody AccommodationCreateRequest request) {
+        return ApiResponse.created(accommodationService.create(userId, request));
+    }
+
+    // 숙소 수정. PATCH /api/accommodations/{id} (명세 7.3, 권한: HOST 본인)
+    @PatchMapping("/{id}")
+    public ApiResponse<AccommodationUpdateResponse> update(@AuthenticationPrincipal Long userId,
+                                                           @PathVariable Long id,
+                                                           @Valid @RequestBody AccommodationUpdateRequest request) {
+        return ApiResponse.success(accommodationService.update(userId, id, request));
+    }
+
+    // 숙소 삭제. DELETE /api/accommodations/{id} (명세 7.4, 권한: HOST 본인)
+    @DeleteMapping("/{id}")
+    public ApiResponse<Void> delete(@AuthenticationPrincipal Long userId, @PathVariable Long id) {
+        accommodationService.delete(userId, id);
+        return ApiResponse.success();
     }
 }

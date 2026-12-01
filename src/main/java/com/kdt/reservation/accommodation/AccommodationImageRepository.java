@@ -1,6 +1,7 @@
 package com.kdt.reservation.accommodation;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -33,4 +34,9 @@ public interface AccommodationImageRepository extends JpaRepository<Accommodatio
      */
     @Query("select i.url from AccommodationImage i where i.accommodation.id = :accommodationId order by i.id asc")
     List<String> findUrlsByAccommodationId(@Param("accommodationId") Long accommodationId);
+
+    // 숙소의 이미지를 모두 지운다. 수정에서 이미지 목록을 통째로 교체할 때 쓴다. (명세 7.3)
+    @Modifying
+    @Query("delete from AccommodationImage i where i.accommodation.id = :accommodationId")
+    int deleteAllByAccommodationId(@Param("accommodationId") Long accommodationId);
 }
