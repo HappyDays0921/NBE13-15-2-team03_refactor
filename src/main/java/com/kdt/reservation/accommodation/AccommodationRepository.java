@@ -1,11 +1,16 @@
 package com.kdt.reservation.accommodation;
 
+import com.kdt.reservation.reservation.Status;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 public interface AccommodationRepository extends JpaRepository<Accommodation, Long> {
@@ -61,4 +66,30 @@ public interface AccommodationRepository extends JpaRepository<Accommodation, Lo
               and a.deleted_at is null
             """)
     int softDeleteAllByHostId(@Param("hostId") Long hostId, @Param("now") LocalDateTime now);
+
+    // 내 숙소 목록 (명세 7.1): 이 호스트가 등록한 삭제되지 않은 숙소를 최신순으로 조회한다.
+    @Query(value = """
+            select a from Accommodation a
+            where a.user.id = :hostId
+              and a.deleted_at is null
+            order by a.created_at desc, a.id desc
+            """,
+            countQuery = """
+                    select count(a) from Accommodation a
+                    where a.user.id = :hostId
+                      and a.deleted_at is null
+                    """)
+    Page<Accommodation> findActiveByHostId(@Param("hostId") Long hostId, Pageable pageable);
+
+    // 숙소 삭제 전 확인 (명세 7.4): 이 숙소의 객실에 체크아웃 전인 예약이 있는지.
+    // "체크아웃 전"은 회원 탈퇴(5.4)와 같은 기준으로 체크아웃 날짜가 오늘 이후(오늘 포함)인 예약이다.
+    @Query("""
+            select count(r) > 0 from Reservation r
+            where r.room.accommodation.id = :accommodationId
+              and r.status in :statuses
+              and r.check_out_date >= :today
+            """)
+    boolean existsActiveReservation(@Param("accommodationId") Long accommodationId,
+                                    @Param("statuses") List<Status> statuses,
+                                    @Param("today") LocalDate today);
 }

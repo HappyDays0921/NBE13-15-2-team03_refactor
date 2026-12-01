@@ -1,5 +1,6 @@
 package com.kdt.reservation.auth.security;
 
+import com.kdt.reservation.auth.AccessTokenRevocationStore;
 import com.kdt.reservation.auth.jwt.JwtAuthenticationFilter;
 import com.kdt.reservation.auth.jwt.JwtProvider;
 import com.kdt.reservation.auth.oauth.CustomOAuth2UserService;
@@ -26,6 +27,7 @@ public class SecurityConfig {
     private final JwtProvider jwtProvider;
     private final JwtAuthenticationEntryPoint authenticationEntryPoint;
     private final JwtAccessDeniedHandler accessDeniedHandler;
+    private final AccessTokenRevocationStore revocationStore;
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http,
@@ -79,7 +81,7 @@ public class SecurityConfig {
                         .accessDeniedHandler(accessDeniedHandler))           // 403
 
                 // 스프링 기본 로그인 필터보다 앞에 JWT 필터 배치
-                .addFilterBefore(new JwtAuthenticationFilter(jwtProvider), UsernamePasswordAuthenticationFilter.class);
+                .addFilterBefore(new JwtAuthenticationFilter(jwtProvider, revocationStore), UsernamePasswordAuthenticationFilter.class);
 
         // 소셜 로그인 (api-spec 4장)
         // /oauth2/authorization/{provider} → 제공자 로그인 → /login/oauth2/code/{provider} 는 스프링이 처리하고

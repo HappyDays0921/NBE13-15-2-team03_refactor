@@ -13,7 +13,6 @@
 | # | 항목 | 이 문서의 가정 | 관련 절 |
 |---|---|---|---|
 | 2 | 토큰 전달과 만료 | Access 토큰은 응답 본문(`accessToken`)으로, Refresh 토큰은 `Set-Cookie` 헤더의 HttpOnly 쿠키로 전달한다. 쿠키 이름 `refreshToken`, `HttpOnly`, `SameSite=Strict`, `Path=/api/auth`, `Max-Age`는 Refresh 수명. `Secure`는 배포(https) 환경에서만 켠다. Access 30분, Refresh 14일 | 3.2~3.4 | A |
-| 5 | 소셜 로그인 콜백 응답 | 리다이렉트 없이 JSON 본문으로 토큰 전달 | 4.2 |
 | 6 | 가입 입력 규칙 | 아이디 영문 소문자·숫자 4~20자, 비밀번호 8~64자(영문과 숫자 포함) | 3.1 |
 | 7 | enum 값 | `accommodation.type`은 확정(11/23 팀 합의). `room.grade`, `payment.method`는 ERD에 임시로 표기돼 있다. 값은 1.6에 있다 | 1.6 |
 | 8 | `region` 값 | 시도 단위 고정 값 17개 (`서울`, `부산`, `제주` 등) | 6, 7 |
@@ -32,11 +31,12 @@
 | 원 # | 항목 | 결정 | 관련 절 | 담당 |
 |---|---|---|---|---|
 | 1 | 공통 응답 포맷 | 성공 응답은 `status`와 `data`만 담는다. `message`는 에러 응답에만 둔다. 페이지 포맷은 1.3 그대로 | 1.1~1.3, 전체 | D |
-| 3 | Refresh 토큰 저장 | 서버 인메모리에 저장하며 테이블은 없다. 사용자당 1개, 재발급 때 교체. 서버 인스턴스를 늘릴 때 Redis로 옮긴다 | 3.3, 3.4 | A |
-| 4 | 소셜 전용 유저의 컬럼 | `login_id`, `password`, `phone`, `birth_date`는 모두 NOT NULL을 유지하고, 소셜 가입 시 서버가 임시 값을 넣는다. `login_id` = `{provider}_{providerUserId}` (예: `kakao_123456`), `password` = 랜덤 문자열의 BCrypt 해시, `phone` = 유니크한 임시 값(형식은 A가 구현에서 정함), `birth_date` = `1900-01-01`. 역할은 GUEST 고정. **소셜 전용 계정 판단 기준**: `SOCIAL_USER` 연결이 있고 `login_id`가 서버 생성 형식인 계정. `phone`, `birth_date`가 임시 값이면 응답에서는 null로 돌려주고 5.2로 채우게 한다 | 4, 5 | A |
+| 3 | Refresh 토큰 저장 | Redis 에 저장하며 테이블은 없다(key `reservation:refresh:{userId}`, TTL = Refresh 수명). 사용자당 1개, 재발급 때 교체. 서버를 재시작하거나 여러 대로 늘려도 유지된다 | 3.3, 3.4 | A |
+| 4 | 소셜 전용 유저의 컬럼 | `login_id`, `password`, `phone`, `birth_date`는 모두 NOT NULL을 유지하고, 소셜 가입 시 서버가 임시 값을 넣는다. `login_id` = `{provider}_{providerUserId}` (예: `kakao_123456`), `password` = 랜덤 문자열의 BCrypt 해시, `phone` = `S` + 숫자 19자리(총 20자. 실제 번호는 숫자만이라 겹치지 않음), `birth_date` = `1900-01-01`. 역할은 GUEST 고정. **소셜 전용 계정 판단 기준**: `SOCIAL_USER` 연결이 있고 `login_id`가 서버 생성 형식인 계정. `phone`, `birth_date`가 임시 값이면 응답에서는 null로 돌려주고 5.2로 채우게 한다 | 4, 5 | A |
+| 5 | 소셜 로그인 콜백 응답 | 리다이렉트 없이 JSON 본문으로 Access 토큰을 전달한다. Refresh 토큰은 3.2 와 같은 HttpOnly 쿠키(2번)로 전달한다. 프론트가 생기면 쿠키만 심고 프론트 주소로 리다이렉트하는 방식으로 바꿀 수 있다 | 4.2 | A |
 | 14 | 포인트 규칙 | 1P = 1원, 1P 단위 사용. 결제 시 결제 금액(`amount`)의 5%를 적립하고 소수점 이하는 버린다. 예약 취소 시 사용분 환불. `POINT_HISTORY.amount`는 항상 양수로 저장 | 10, 11 | D |
 | 16 | 리뷰 재작성 | 삭제한 리뷰의 예약에는 다시 쓸 수 없다(ERD 설계 메모). 이미지는 리뷰당 최대 5장 | 12 | D |
-| 17 | 이미지 저장 | 저장 위치는 Google Cloud Storage(GCS). 버킷은 공개 읽기라 이미지 URL을 아는 누구나 볼 수 있고, 서명 URL은 쓰지 않는다. 업로드는 서버를 거친다(클라이언트가 GCS에 직접 올리지 않는다). 업로드 기능을 구현하기 전에는 랜덤 이미지 URL을 `imageUrls`에 넣어 쓴다. jpg, png, webp. 파일당 5MB 이하, 요청 전체는 6MB 이하이며 둘 중 하나라도 넘으면 413 `FILE_TOO_LARGE` | 12.6 | D |
+| 17 | 이미지 저장 | 저장 위치는 Google Cloud Storage(GCS). 버킷은 공개 읽기라 이미지 URL을 아는 누구나 볼 수 있고, 서명 URL은 쓰지 않는다. 업로드는 서버를 거친다(클라이언트가 GCS에 직접 올리지 않는다). 업로드 API(12.6)는 `https://storage.googleapis.com/{버킷}/images/{연}/{월}/{UUID}.{확장자}` 형식의 전체 URL을 돌려준다. 다른 절의 예시에 있는 `/images/...` 경로도 이 형식의 전체 URL로 읽는다. jpg, png, webp만 받으며 형식은 파일 내용으로 판별한다. 파일당 5MB 이하, 요청 전체는 6MB 이하이며 둘 중 하나라도 넘으면 413 `FILE_TOO_LARGE`. `imageUrls`에 넣는 값이 업로드 API가 준 URL인지는 검사하지 않는다 | 12.6 | D |
 | 18 | 탈퇴한 아이디·전화번호 | 재사용하지 않는다. `login_id`, `phone`이 UK이고 탈퇴가 soft delete라 현 스키마로는 재사용할 수 없다. 체크아웃 전인 예약이 있으면 탈퇴 거절 | 5.4 | A |
 | 19 | `birth_date` | 유지한다(ERD에 NOT NULL) | 3.1, 4.2, 5 | A |
 | 21 | 편의시설 데이터 | `FEATURE` 행은 `db/01_schema.sql`로 관리하고 API로는 만들거나 고치지 않는다. 선택할 수 있는 목록을 주는 `GET /api/features`(6.4)는 1차 목록에 없던 추가 API다 | 6.4 | B |
@@ -47,7 +47,8 @@
 | 26 | 리뷰 작성 시점 | 체크아웃 당일부터 쓸 수 있다(오늘 >= 체크아웃 날짜). 예약에 날짜만 있고 시각이 없어 당일을 포함했다 | 12.1 | D |
 | 27 | 리뷰 제목·본문의 공백 | `title`, `body`는 보내지 않아도 되지만, 보냈다면 빈 문자열이나 공백만으로는 안 된다(400 `INVALID_INPUT`). `imageUrls`의 요소도 같다 | 12.1, 12.4 | D |
 | 28 | 삭제한 리뷰와 `hasReview` | 리뷰를 삭제해도 그 예약의 `hasReview`는 true로 남는다. 그 예약에는 리뷰를 다시 쓸 수 없으므로(16번), false로 돌리면 쓸 수 없는 '리뷰 쓰기'가 화면에 보이게 된다 | 9.2, 12.5 | C, D |
-
+| 29 | Access 토큰 즉시 무효화 | 로그아웃·비밀번호 변경·탈퇴 시 그 사용자에게 이미 발급된 Access 토큰을 다른 기기 것까지 모두 즉시 무효로 한다. 사용자별 무효화 시각을 Redis 에 저장하고(key `reservation:revoked-before:{userId}`, TTL = Access 수명), 발급 시각이 그보다 이른 토큰은 401 `UNAUTHORIZED` | 3.4, 5.3, 5.4 | A |
+| 30 | 로그인 실패 제한 | 같은 `loginId` 로 10분 안에 5번 실패하면 10분 동안 잠근다. 잠긴 동안은 비밀번호를 확인하지 않고 429 `LOGIN_LOCKED`. 없는 아이디도 똑같이 센다(아이디 존재 여부가 드러나지 않게). 성공하면 실패 횟수를 초기화한다. Redis 에 저장(key `reservation:login-fail:{loginId}`, `reservation:login-lock:{loginId}`, TTL 10분) | 3.2 | A |
 ## 1. 공통
 
 - Base URL: `/api` (소셜 로그인 경로 2개는 예외)
@@ -139,6 +140,7 @@
 | 공통 | 401 | `UNAUTHORIZED` | Access 토큰 없음, 만료, 위조 |
 | 공통 | 403 | `FORBIDDEN` | 필요한 역할이 아님 |
 | 인증 | 401 | `LOGIN_FAILED` | 아이디 또는 비밀번호 불일치, 탈퇴한 계정 |
+| 인증 | 429 | `LOGIN_LOCKED` | 같은 아이디로 로그인을 5번 실패해 10분 동안 잠김 |
 | 인증 | 401 | `INVALID_REFRESH_TOKEN` | Refresh 토큰 만료, 위조, 폐기됨 |
 | 인증 | 409 | `DUPLICATE_LOGIN_ID` | 이미 사용 중인 아이디 |
 | 회원 | 409 | `DUPLICATE_PHONE` | 이미 사용 중인 전화번호 |
@@ -172,6 +174,7 @@
 | 리뷰 | 409 | `REVIEW_ALREADY_EXISTS` | 같은 예약에 리뷰가 이미 있음 |
 | 이미지 | 400 | `INVALID_FILE_TYPE` | 허용되지 않은 파일 형식 |
 | 이미지 | 413 | `FILE_TOO_LARGE` | 파일이 5MB를 넘음 |
+| 이미지 | 500 | `IMAGE_UPLOAD_FAILED` | 저장소(GCS)에 올리다 실패함. 서버 오류이며 원인은 응답에 담지 않는다 |
 
 ### 1.6 Enum 값
 
@@ -321,7 +324,9 @@ Set-Cookie: refreshToken=eyJhbGciOiJIUzI1NiJ9...; Path=/api/auth; Max-Age=120960
 
 아이디와 비밀번호 중 어느 쪽이 틀렸는지는 알려주지 않는다.
 
-**에러**: 400 `INVALID_INPUT`, 401 `LOGIN_FAILED`
+**에러**: 400 `INVALID_INPUT`, 401 `LOGIN_FAILED`, 429 `LOGIN_LOCKED`
+
+같은 아이디로 10분 안에 5번 실패하면 10분 동안 로그인할 수 없다. 잠긴 동안은 비밀번호가 맞아도 429 `LOGIN_LOCKED` 다(0-1의 30번).
 
 ### 3.3 토큰 재발급
 
@@ -357,7 +362,7 @@ Set-Cookie: refreshToken=eyJhbGciOiJIUzI1NiJ9...; Path=/api/auth; Max-Age=120960
 
 `POST /api/auth/logout` · 권한: 로그인
 
-서버에 저장된 그 사용자의 Refresh 토큰을 삭제한다. 요청 본문은 없다. 이미 발급된 Access 토큰은 만료 시각까지 유효하다.
+서버에 저장된 그 사용자의 Refresh 토큰을 삭제한다. 요청 본문은 없다. 그 사용자에게 이미 발급된 Access 토큰도 다른 기기 것까지 즉시 무효가 된다(0-1의 29번).
 
 **응답 200**: `data`는 null. 응답 헤더로 `refreshToken` 쿠키를 지운다.
 
@@ -392,6 +397,12 @@ Set-Cookie: refreshToken=; Path=/api/auth; Max-Age=0; HttpOnly; SameSite=Strict
 |---|---|---|
 | `isNewUser` | boolean | 이번 로그인으로 계정이 만들어졌으면 true |
 | `profileCompleted` | boolean | `phone`과 `birthDate`가 모두 임시 값이 아니면 true. false면 5.2로 채운다 |
+
+**응답 헤더**: Refresh 토큰은 3.2 와 같이 쿠키로 전달한다.
+
+```
+Set-Cookie: refreshToken=eyJhbGciOiJIUzI1NiJ9...; Path=/api/auth; Max-Age=1209600; HttpOnly; SameSite=Strict
+```
 
 **에러**: 제공자 인증 실패 또는 사용자의 동의 취소 시 401 `UNAUTHORIZED`
 
@@ -464,7 +475,7 @@ Set-Cookie: refreshToken=; Path=/api/auth; Max-Age=0; HttpOnly; SameSite=Strict
 | `currentPassword` | string | 필수 | 현재 비밀번호와 일치 |
 | `newPassword` | string | 필수 | 8~64자. 영문과 숫자를 모두 포함 |
 
-변경에 성공하면 저장된 Refresh 토큰을 삭제해 다시 로그인하게 한다. 소셜 전용 계정(0-1의 4번 기준)은 비밀번호가 임시 값이므로 400 `PASSWORD_NOT_SET`으로 거절한다.
+변경에 성공하면 저장된 Refresh 토큰을 삭제하고, 이미 발급된 Access 토큰도 다른 기기 것까지 즉시 무효로 해서(0-1의 29번) 새 비밀번호로 다시 로그인하게 한다.
 
 **응답 200**: `data`는 null.
 
@@ -474,7 +485,7 @@ Set-Cookie: refreshToken=; Path=/api/auth; Max-Age=0; HttpOnly; SameSite=Strict
 
 `DELETE /api/users/me` · 권한: 로그인
 
-- soft delete다. `deleted_at`을 기록하고 Refresh 토큰을 삭제한다.
+- soft delete다. `deleted_at`을 기록하고 Refresh 토큰을 삭제하며, 이미 발급된 Access 토큰도 즉시 무효로 한다(0-1의 29번).
 - GUEST는 체크아웃 전인 PENDING·CONFIRMED 예약이 있으면 탈퇴할 수 없다.
 - HOST는 자기 숙소에 체크아웃 전인 PENDING·CONFIRMED 예약이 있으면 탈퇴할 수 없다. 탈퇴하면 숙소와 객실도 함께 soft delete한다.
 
@@ -1638,18 +1649,29 @@ soft delete다. 삭제한 리뷰는 목록과 평균 평점 계산에서 빠진�
 
 | 파트 | 타입 | 필수 | 검증 |
 |---|---|---|---|
-| `file` | file | 필수 | jpg, png, webp. 5MB 이하 |
+| `file` | file | 필수 | jpg, png, webp. 5MB 이하. 빈 파일은 불가 |
+
+- 형식은 파일 내용의 앞부분으로 판별한다. 파일 이름의 확장자와 파트의 `Content-Type`은 보지 않는다.
+- 저장되는 파일의 이름은 서버가 새로 짓는다. 올린 파일의 이름은 쓰지 않는다.
+- 같은 파일을 다시 올리면 다른 URL을 받는다.
 
 **응답 201**
 
 ```json
 {
   "status": 201,
-  "data": { "imageUrl": "/images/2026/12/8f3a1c.jpg" }
+  "data": { "imageUrl": "https://storage.googleapis.com/{버킷}/images/2026/12/3f2b8c1e-9a4d-4e7b-b1c2-5d6e7f8a9b0c.jpg" }
 }
 ```
 
-**에러**: 400 `INVALID_INPUT`, 400 `INVALID_FILE_TYPE`, 401 `UNAUTHORIZED`, 413 `FILE_TOO_LARGE`
+| 필드 | 타입 | 설명 |
+|---|---|---|
+| `imageUrl` | string | 인증 없이 바로 조회할 수 있는 전체 URL. 이 값을 그대로 `imageUrls`에 넣는다 |
+
+**에러**: 400 `INVALID_INPUT`, 400 `INVALID_FILE_TYPE`, 401 `UNAUTHORIZED`, 413 `FILE_TOO_LARGE`, 500 `IMAGE_UPLOAD_FAILED`
+
+- `file` 파트가 없거나, 빈 파일이거나, `multipart/form-data` 요청이 아니면 400 `INVALID_INPUT`이다.
+- 내용이 jpg, png, webp가 아니면 400 `INVALID_FILE_TYPE`이다.
 
 ## 13. 담당자별 확인 요청
 
