@@ -12,27 +12,46 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
-public interface ReservationRepository extends JpaRepository<Reservation,Long> {
+public interface ReservationRepository extends JpaRepository<Reservation, Long> {
 
-
+    @Query(value = """
+            SELECT r
+            FROM Reservation r JOIN FETCH r.room room JOIN FETCH r.user
+            WHERE room.accommodation.id =:accommodationid
+            AND (:roomid is null or room.id =:roomid)
+            AND (:status is null or r.status =:status)
+            ORDER BY r.check_in_date, r.id
+            """,
+        countQuery = """
+            SELECT count(r) 
+            FROM Reservation r
+            WHERE r.room.accommodation.id =:accommodationid
+            AND (:roomid is null or r.room.id =:roomid)
+            AND (:status is null or r.status =:status)
+            """
+    )
+    Page<Reservation> findReservationList(@Param("accommodationid") Long accommodationId,
+                                          @Param("roomid") Long roomId,
+                                          @Param("status")Status status,
+                                          Pageable pageable);
 
     @Query(value = "SELECT r FROM Reservation r JOIN FETCH r.room p JOIN FETCH p.accommodation " +
             "WHERE r.user.id =:userId " +
-            "AND r.status = :status ORDER BY r.created_at DESC" ,
-        countQuery = "SELECT count(r) FROM Reservation r WHERE r.user.id =:userId " +
-                "AND (:status is null or r.status = :status)")
-    Page<Reservation> findAllByUserId(@Param("userId")Long userId,
-                                      @Param("status")Status status,
+            "AND r.status = :status ORDER BY r.created_at DESC",
+            countQuery = "SELECT count(r) FROM Reservation r WHERE r.user.id =:userId " +
+                    "AND (:status is null or r.status = :status)")
+    Page<Reservation> findAllByUserId(@Param("userId") Long userId,
+                                      @Param("status") Status status,
                                       Pageable pageable);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<Reservation> findWithLockById(Long id);
-
 
 
     /**
      * [회원 탈퇴용 - A 임재상 추가] 이 회원이 예약자인 예약 중, 체크아웃 전이고 진행 중인 게 있는지 (api-spec 5.4 GUEST)
      * UserService.withdraw 에서 탈퇴 가능 여부를 확인할 때 호출한다
-     *
+     * <p>
      * - r.status in :statuses       : 예약 상태가 목록(PENDING, CONFIRMED) 중 하나
      * - r.check_out_date >= :today  : 체크아웃 날짜가 오늘이거나 이후 (당일은 아직 묵는 중일 수 있어서 포함)
      * - count(r) > 0                : 하나라도 있으면 true
@@ -53,7 +72,7 @@ public interface ReservationRepository extends JpaRepository<Reservation,Long> {
     /**
      * [회원 탈퇴용 - A 임재상 추가] 이 회원이 주인인 숙소의 객실에 걸린 예약 중, 체크아웃 전이고 진행 중인 게 있는지 (api-spec 5.4 HOST)
      * UserService.withdraw 에서 탈퇴 가능 여부를 확인할 때 호출한다
-     *
+     * <p>
      * - r.room.accommodation.user.id : 예약 → 객실 → 숙소 → 숙소 주인 순서로 따라간다
      * - 상태·날짜 조건은 existsActiveByGuestId 와 같다
      *

@@ -1,5 +1,6 @@
 package com.kdt.reservation.reservation;
 
+import com.kdt.reservation.accommodation.Accommodation;
 import com.kdt.reservation.payment.PayMethod;
 import com.kdt.reservation.payment.PayStatus;
 import com.kdt.reservation.payment.Payment;
@@ -27,28 +28,35 @@ public record ReservationResponse(
 ) {
     public static ReservationResponse from(Reservation reservation, int night,
                                            Payment payment, PointHistory pointHistory){
+        Accommodation accommodation = reservation.getRoom().getAccommodation();
+
+        //결제가 없으면(결제 전) payment는 null, 포인트 내역이 없으면(포인트 미사용) usedPoint는 0
+        PaymentSummary paymentSummary = null;
+        if(payment != null){
+            int usedPoint = (pointHistory == null) ? 0 : pointHistory.getAmount();
+            paymentSummary = new PaymentSummary(
+                    payment.getId(),
+                    payment.getPayMethod(),
+                    payment.getPayStatus(),
+                    payment.getAmount(),
+                    usedPoint,
+                    payment.getCreated_at(),
+                    payment.getPaid_at(),
+                    payment.getCancelled_at());
+        }
+
         return new ReservationResponse(
                 reservation.getId(),
                 reservation.getStatus(),
-                new GuestSummary(reservation.getUser().getId(),reservation.getUser().getName()),
-                new AccommodationSummary(reservation.getRoom().getAccommodation().getId(),
-                        reservation.getRoom().getAccommodation().getName(),
-                        reservation.getRoom().getAccommodation().getAddress()),
-                new RoomSummary(reservation.getRoom().getId(),
-                        reservation.getRoom().getName()),
+                new GuestSummary(reservation.getUser().getId(), reservation.getUser().getName()),
+                new AccommodationSummary(accommodation.getId(), accommodation.getName(), accommodation.getAddress()),
+                new RoomSummary(reservation.getRoom().getId(), reservation.getRoom().getName()),
                 reservation.getCheck_in_date(),
                 reservation.getCheck_out_date(),
                 night,
                 reservation.getGuest_count(),
                 reservation.getTotal_price(),
-                new PaymentSummary(payment.getId(),
-                        payment.getPayMethod(),
-                        payment.getPayStatus(),
-                        payment.getAmount(),
-                        pointHistory.getAmount(),
-                        payment.getCreated_at(),
-                        payment.getPaid_at(),
-                        payment.getCancelled_at()),
+                paymentSummary,
                 reservation.getCreated_at(),
                 reservation.getCancelled_at()
         );
