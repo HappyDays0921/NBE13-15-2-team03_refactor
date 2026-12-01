@@ -47,6 +47,22 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<Reservation> findWithLockById(Long id);
 
+    //6.3
+    @Query("""
+            SELECT r
+            FROM Reservation r 
+            WHERE r.room.accommodation.id=:accommodationId
+            AND r.check_out_date > :from
+            AND r.check_in_date <= :to
+            AND r.cancelled_at is null
+            AND r.status IN :statuses
+            ORDER BY r.check_in_date,r.id
+            """)
+    List<Reservation> findByAccommodationId(@Param("accommodationId")Long accommodationId,
+                                            @Param("from")LocalDate from,
+                                            @Param("to")LocalDate to,
+                                            @Param("status")List<Status>statuses);
+
 
     /**
      * [회원 탈퇴용 - A 임재상 추가] 이 회원이 예약자인 예약 중, 체크아웃 전이고 진행 중인 게 있는지 (api-spec 5.4 GUEST)

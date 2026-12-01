@@ -185,6 +185,21 @@ class AuthControllerTest {
     }
 
     @Test
+    @DisplayName("로그인이 잠겨 있으면 429와 LOGIN_LOCKED를 돌려준다")
+    void login_locked() throws Exception {
+        given(authService.login(any(LoginRequest.class)))
+                .willThrow(new BusinessException(ErrorCode.LOGIN_LOCKED));
+
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "loginId": "traveler01", "password": "pass1234word" }
+                                """))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.error").value("LOGIN_LOCKED"));
+    }
+
+    @Test
     @DisplayName("아이디나 비밀번호가 비어 있으면 400을 돌려준다")
     void login_blank() throws Exception {
         mockMvc.perform(post("/api/auth/login")
