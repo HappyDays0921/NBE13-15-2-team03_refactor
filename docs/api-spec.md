@@ -28,26 +28,27 @@
 
 2026-11-24 ERD 확정에 맞춰 정한 것이다. 각 담당자는 구현 전에 자기 담당 행을 확인한다. `원 #`은 0절에서 쓰던 번호다.
 
-| 원 # | 항목 | 결정 | 관련 절 | 담당 |
-|---|---|---|---|---|
-| 1 | 공통 응답 포맷 | 성공 응답은 `status`와 `data`만 담는다. `message`는 에러 응답에만 둔다. 페이지 포맷은 1.3 그대로 | 1.1~1.3, 전체 | D |
-| 3 | Refresh 토큰 저장 | Redis 에 저장하며 테이블은 없다(key `reservation:refresh:{userId}`, TTL = Refresh 수명). 사용자당 1개, 재발급 때 교체. 서버를 재시작하거나 여러 대로 늘려도 유지된다 | 3.3, 3.4 | A |
-| 4 | 소셜 전용 유저의 컬럼 | `login_id`, `password`, `phone`, `birth_date`는 모두 NOT NULL을 유지하고, 소셜 가입 시 서버가 임시 값을 넣는다. `login_id` = `{provider}_{providerUserId}` (예: `kakao_123456`), `password` = 랜덤 문자열의 BCrypt 해시, `phone` = `S` + 숫자 19자리(총 20자. 실제 번호는 숫자만이라 겹치지 않음), `birth_date` = `1900-01-01`. 역할은 GUEST 고정. **소셜 전용 계정 판단 기준**: `SOCIAL_USER` 연결이 있고 `login_id`가 서버 생성 형식인 계정. `phone`, `birth_date`가 임시 값이면 응답에서는 null로 돌려주고 5.2로 채우게 한다 | 4, 5 | A |
-| 5 | 소셜 로그인 콜백 응답 | 리다이렉트 없이 JSON 본문으로 Access 토큰을 전달한다. Refresh 토큰은 3.2 와 같은 HttpOnly 쿠키(2번)로 전달한다. 프론트가 생기면 쿠키만 심고 프론트 주소로 리다이렉트하는 방식으로 바꿀 수 있다 | 4.2 | A |
-| 14 | 포인트 규칙 | 1P = 1원, 1P 단위 사용. 결제 시 결제 금액(`amount`)의 5%를 적립하고 소수점 이하는 버린다. 예약 취소 시 사용분 환불. `POINT_HISTORY.amount`는 항상 양수로 저장 | 10, 11 | D |
-| 16 | 리뷰 재작성 | 삭제한 리뷰의 예약에는 다시 쓸 수 없다(ERD 설계 메모). 이미지는 리뷰당 최대 5장 | 12 | D |
-| 17 | 이미지 저장 | 저장 위치는 Google Cloud Storage(GCS). 버킷은 공개 읽기라 이미지 URL을 아는 누구나 볼 수 있고, 서명 URL은 쓰지 않는다. 업로드는 서버를 거친다(클라이언트가 GCS에 직접 올리지 않는다). 업로드 API(12.6)는 `https://storage.googleapis.com/{버킷}/images/{연}/{월}/{UUID}.{확장자}` 형식의 전체 URL을 돌려준다. 다른 절의 예시에 있는 `/images/...` 경로도 이 형식의 전체 URL로 읽는다. jpg, png, webp만 받으며 형식은 파일 내용으로 판별한다. 파일당 5MB 이하, 요청 전체는 6MB 이하이며 둘 중 하나라도 넘으면 413 `FILE_TOO_LARGE`. `imageUrls`에 넣는 값이 업로드 API가 준 URL인지는 검사하지 않는다 | 12.6 | D |
-| 18 | 탈퇴한 아이디·전화번호 | 재사용하지 않는다. `login_id`, `phone`이 UK이고 탈퇴가 soft delete라 현 스키마로는 재사용할 수 없다. 체크아웃 전인 예약이 있으면 탈퇴 거절 | 5.4 | A |
-| 19 | `birth_date` | 유지한다(ERD에 NOT NULL) | 3.1, 4.2, 5 | A |
-| 21 | 편의시설 데이터 | `FEATURE` 행은 `db/01_schema.sql`로 관리하고 API로는 만들거나 고치지 않는다. 선택할 수 있는 목록을 주는 `GET /api/features`(6.4)는 1차 목록에 없던 추가 API다 | 6.4 | B |
-| 22 | 숙소·객실 이미지 | 각각 최대 10장. ERD에 순서나 대표 컬럼이 없으므로 id 오름차순 첫 번째 이미지를 대표(`thumbnailUrl`)로 쓴다. 수정은 목록 전체 교체(12.4와 같은 방식) | 6, 7, 8 | B |
-| 23 | 편의시설 필터와 식별자 | 요청과 필터는 `featureId`(숫자)로 받는다. 숙소 목록은 숙소 편의시설로만 거르고, 여러 개를 보내면 모두 가진 숙소만(AND) 포함한다. 객실용 id를 보내면 400 `INVALID_FEATURE`. 수정은 목록 전체 교체 | 6.1, 7, 8 | B |
-| 24 | 예약당 포인트 내역 | 한 예약에 `USE`, `EARN`, `REFUND` 내역은 유형별로 최대 1건이다. 같은 유형을 다시 만들려 하면 500 `POINT_HISTORY_ALREADY_EXISTS` | 9.4, 10.1, 11 | D |
+| 원 # | 항목 | 결정 | 관련 절              | 담당 |
+|---|---|---|-------------------|---|
+| 1 | 공통 응답 포맷 | 성공 응답은 `status`와 `data`만 담는다. `message`는 에러 응답에만 둔다. 페이지 포맷은 1.3 그대로 | 1.1~1.3, 전체       | D |
+| 3 | Refresh 토큰 저장 | Redis 에 저장하며 테이블은 없다(key `reservation:refresh:{userId}`, TTL = Refresh 수명). 사용자당 1개, 재발급 때 교체. 서버를 재시작하거나 여러 대로 늘려도 유지된다 | 3.3, 3.4          | A |
+| 4 | 소셜 전용 유저의 컬럼 | `login_id`, `password`, `phone`, `birth_date`는 모두 NOT NULL을 유지하고, 소셜 가입 시 서버가 임시 값을 넣는다. `login_id` = `{provider}_{providerUserId}` (예: `kakao_123456`), `password` = 랜덤 문자열의 BCrypt 해시, `phone` = `S` + 숫자 19자리(총 20자. 실제 번호는 숫자만이라 겹치지 않음), `birth_date` = `1900-01-01`. 역할은 GUEST 고정. **소셜 전용 계정 판단 기준**: `SOCIAL_USER` 연결이 있고 `login_id`가 서버 생성 형식인 계정. `phone`, `birth_date`가 임시 값이면 응답에서는 null로 돌려주고 5.2로 채우게 한다 | 4, 5              | A |
+| 5 | 소셜 로그인 콜백 응답 | 리다이렉트 없이 JSON 본문으로 Access 토큰을 전달한다. Refresh 토큰은 3.2 와 같은 HttpOnly 쿠키(2번)로 전달한다. 프론트가 생기면 쿠키만 심고 프론트 주소로 리다이렉트하는 방식으로 바꿀 수 있다 | 4.2               | A |
+| 14 | 포인트 규칙 | 1P = 1원, 1P 단위 사용. 결제 시 결제 금액(`amount`)의 5%를 적립하고 소수점 이하는 버린다. 예약 취소 시 사용분 환불. `POINT_HISTORY.amount`는 항상 양수로 저장 | 10, 11            | D |
+| 16 | 리뷰 재작성 | 삭제한 리뷰의 예약에는 다시 쓸 수 없다(ERD 설계 메모). 이미지는 리뷰당 최대 5장 | 12                | D |
+| 17 | 이미지 저장 | 저장 위치는 Google Cloud Storage(GCS). 버킷은 공개 읽기라 이미지 URL을 아는 누구나 볼 수 있고, 서명 URL은 쓰지 않는다. 업로드는 서버를 거친다(클라이언트가 GCS에 직접 올리지 않는다). 업로드 API(12.6)는 `https://storage.googleapis.com/{버킷}/images/{연}/{월}/{UUID}.{확장자}` 형식의 전체 URL을 돌려준다. 다른 절의 예시에 있는 `/images/...` 경로도 이 형식의 전체 URL로 읽는다. jpg, png, webp만 받으며 형식은 파일 내용으로 판별한다. 파일당 5MB 이하, 요청 전체는 6MB 이하이며 둘 중 하나라도 넘으면 413 `FILE_TOO_LARGE`. `imageUrls`에 넣는 값이 업로드 API가 준 URL인지는 검사하지 않는다 | 12.6              | D |
+| 18 | 탈퇴한 아이디·전화번호 | 재사용하지 않는다. `login_id`, `phone`이 UK이고 탈퇴가 soft delete라 현 스키마로는 재사용할 수 없다. 체크아웃 전인 예약이 있으면 탈퇴 거절 | 5.4               | A |
+| 19 | `birth_date` | 유지한다(ERD에 NOT NULL) | 3.1, 4.2, 5       | A |
+| 21 | 편의시설 데이터 | `FEATURE` 행은 `db/01_schema.sql`로 관리하고 API로는 만들거나 고치지 않는다. 선택할 수 있는 목록을 주는 `GET /api/features`(6.4)는 1차 목록에 없던 추가 API다 | 6.4               | B |
+| 22 | 숙소·객실 이미지 | 각각 최대 10장. ERD에 순서나 대표 컬럼이 없으므로 id 오름차순 첫 번째 이미지를 대표(`thumbnailUrl`)로 쓴다. 수정은 목록 전체 교체(12.4와 같은 방식) | 6, 7, 8           | B |
+| 23 | 편의시설 필터와 식별자 | 요청과 필터는 `featureId`(숫자)로 받는다. 숙소 목록은 숙소 편의시설로만 거르고, 여러 개를 보내면 모두 가진 숙소만(AND) 포함한다. 객실용 id를 보내면 400 `INVALID_FEATURE`. 수정은 목록 전체 교체 | 6.1, 7, 8         | B |
+| 24 | 예약당 포인트 내역 | 한 예약에 `USE`, `EARN`, `REFUND` 내역은 유형별로 최대 1건이다. 같은 유형을 다시 만들려 하면 500 `POINT_HISTORY_ALREADY_EXISTS` | 9.4, 10.1, 11     | D |
 | 25 | POINT 행 생성 시점 | 회원가입 시 잔액 0인 `POINT` 행을 회원 저장과 같은 트랜잭션에서 만든다. 포인트 사용·적립·환불 때 행이 없으면 500 `POINT_NOT_FOUND` | 3.1, 9.4, 10.1, 11 | D |
-| 26 | 리뷰 작성 시점 | 체크아웃 당일부터 쓸 수 있다(오늘 >= 체크아웃 날짜). 예약에 날짜만 있고 시각이 없어 당일을 포함했다 | 12.1 | D |
-| 27 | 리뷰 제목·본문의 공백 | `title`, `body`는 보내지 않아도 되지만, 보냈다면 빈 문자열이나 공백만으로는 안 된다(400 `INVALID_INPUT`). `imageUrls`의 요소도 같다 | 12.1, 12.4 | D |
-| 28 | 삭제한 리뷰와 `hasReview` | 리뷰를 삭제해도 그 예약의 `hasReview`는 true로 남는다. 그 예약에는 리뷰를 다시 쓸 수 없으므로(16번), false로 돌리면 쓸 수 없는 '리뷰 쓰기'가 화면에 보이게 된다 | 9.2, 12.5 | C, D |
-| 29 | Access 토큰 즉시 무효화 | 로그아웃·비밀번호 변경·탈퇴 시 그 사용자에게 이미 발급된 Access 토큰을 다른 기기 것까지 모두 즉시 무효로 한다. 사용자별 무효화 시각을 Redis 에 저장하고(key `reservation:revoked-before:{userId}`, TTL = Access 수명), 발급 시각이 그보다 이른 토큰은 401 `UNAUTHORIZED` | 3.4, 5.3, 5.4 | A |
+| 26 | 리뷰 작성 시점 | 체크아웃 당일부터 쓸 수 있다(오늘 >= 체크아웃 날짜). 예약에 날짜만 있고 시각이 없어 당일을 포함했다 | 12.1              | D |
+| 27 | 리뷰 제목·본문의 공백 | `title`, `body`는 보내지 않아도 되지만, 보냈다면 빈 문자열이나 공백만으로는 안 된다(400 `INVALID_INPUT`). `imageUrls`의 요소도 같다 | 12.1, 12.4        | D |
+| 28 | 삭제한 리뷰와 `hasReview` | 리뷰를 삭제해도 그 예약의 `hasReview`는 true로 남는다. 그 예약에는 리뷰를 다시 쓸 수 없으므로(16번), false로 돌리면 쓸 수 없는 '리뷰 쓰기'가 화면에 보이게 된다 | 9.2, 12.5         | C, D |
+| 29 | Access 토큰 즉시 무효화 | 로그아웃·비밀번호 변경·탈퇴 시 그 사용자에게 이미 발급된 Access 토큰을 다른 기기 것까지 모두 즉시 무효로 한다. 사용자별 무효화 시각을 Redis 에 저장하고(key `reservation:revoked-before:{userId}`, TTL = Access 수명), 발급 시각이 그보다 이른 토큰은 401 `UNAUTHORIZED` | 3.4, 5.3, 5.4     | A |
+| 31 | 호스트 차단 | 호스트가 자기 숙소에 예약한 적 있는 게스트를 차단한다(`host_block` 테이블). 차단되면 그 호스트 숙소의 새 예약만 403 `BLOCKED_BY_HOST`("현재 이 숙소는 예약할 수 없습니다.")로 막고, 숙소는 그대로 보인다(비로그인 조회와 일관되게). 기존 예약은 유지. 해제하면 행을 삭제 | 9.1, 13     | A |
 ## 1. 공통
 
 - Base URL: `/api` (소셜 로그인 경로 2개는 예외)
@@ -161,6 +162,10 @@
 | 예약 | 409 | `RESERVATION_DATE_CONFLICT` | 같은 객실에 날짜가 겹치는 예약이 있음 |
 | 예약 | 409 | `RESERVATION_ALREADY_CANCELLED` | 이미 취소된 예약 |
 | 예약 | 409 | `CANCEL_PERIOD_EXPIRED` | 취소 가능 시점이 지남 |
+| 호스트 차단 | 400 | `BLOCK_NOT_ALLOWED` | 자기 자신, GUEST 가 아닌 회원, 탈퇴·없는 회원, 내 숙소에 예약한 적 없는 회원 |
+| 호스트 차단 | 403 | `BLOCKED_BY_HOST` | 숙소 주인이 차단한 게스트의 예약. 메시지는 차단 사실을 드러내지 않는다 |
+| 호스트 차단 | 404 | `BLOCK_NOT_FOUND` | 해제하려는 차단이 없음 |
+| 호스트 차단 | 409 | `GUEST_ALREADY_BLOCKED` | 이미 차단한 게스트 |
 | 결제 | 400 | `INVALID_POINT_AMOUNT` | 사용 포인트가 음수이거나 결제 금액보다 큼 |
 | 결제 | 409 | `RESERVATION_NOT_PAYABLE` | 예약이 PENDING이 아님 (이미 결제, 취소, 만료) |
 | 결제 | 409 | `INSUFFICIENT_POINT` | 보유 포인트 부족 |
@@ -1098,7 +1103,7 @@ Set-Cookie: refreshToken=eyJhbGciOiJIUzI1NiJ9...; Path=/api/auth; Max-Age=120960
 }
 ```
 
-**에러**: 400 `INVALID_INPUT`, 400 `INVALID_DATE_RANGE`, 400 `GUEST_COUNT_EXCEEDED`, 401 `UNAUTHORIZED`, 403 `FORBIDDEN`, 404 `ROOM_NOT_FOUND`, 409 `ROOM_NOT_AVAILABLE`, 409 `RESERVATION_DATE_CONFLICT`
+**에러**: 400 `INVALID_INPUT`, 400 `INVALID_DATE_RANGE`, 400 `GUEST_COUNT_EXCEEDED`, 401 `UNAUTHORIZED`, 403 `FORBIDDEN`, 403 `BLOCKED_BY_HOST`, 404 `ROOM_NOT_FOUND`, 409 `ROOM_NOT_AVAILABLE`, 409 `RESERVATION_DATE_CONFLICT`
 
 ### 9.2 내 예약 목록
 
@@ -1669,13 +1674,43 @@ soft delete다. 삭제한 리뷰는 목록과 평균 평점 계산에서 빠진�
 - `file` 파트가 없거나, 빈 파일이거나, `multipart/form-data` 요청이 아니면 400 `INVALID_INPUT`이다.
 - 내용이 jpg, png, webp가 아니면 400 `INVALID_FILE_TYPE`이다.
 
-## 13. 담당자별 확인 요청
+
+## 13. 호스트 차단
+
+호스트가 자기 숙소에 예약한 적 있는 게스트를 차단한다. 차단된 게스트는 그 호스트의 숙소만 새로 예약할 수 없고(9.1, 403 `BLOCKED_BY_HOST`), 조회·로그인·다른 숙소 예약은 그대로다. 이미 잡혀 있는 예약은 그대로 둔다.
+
+### 13.1 차단
+
+`POST /api/host/blocks` · 권한: HOST
+
+| 필드 | 타입 | 필수 | 검증 |
+|---|---|---|---|
+| `guestId` | long | 필수 | 내 숙소에 예약한 적 있는 GUEST |
+| `reason` | string | 선택 | 255자 이하. 호스트만 보는 메모 |
+
+**응답 201** `data`: `blockId`, `guestId`, `guestNickname`, `reason`, `createdAt`
+
+**에러**: 400 `INVALID_INPUT`, 400 `BLOCK_NOT_ALLOWED`, 401 `UNAUTHORIZED`, 403 `FORBIDDEN`, 409 `GUEST_ALREADY_BLOCKED`
+
+### 13.2 해제
+
+`DELETE /api/host/blocks/{guestId}` · 권한: HOST
+
+**응답 200**: `data`는 null. **에러**: 401, 403, 404 `BLOCK_NOT_FOUND`
+
+### 13.3 내 차단 목록
+
+`GET /api/host/blocks` · 권한: HOST · 쿼리 `page`, `size`
+
+최신순. **응답 200** `data`: 페이지 응답, `content[]`는 13.1 응답과 같다.
+
+## 14. 담당자별 확인 요청
 
 각 담당자가 자기 절을 읽고 아래 항목을 확정하면, 0절의 가정을 0-1로 옮기고 본문을 고친다. 이미 확정된 항목은 0-1에 있으니 구현 전에 자기 담당 행을 확인한다.
 
 | 담당 | 확인할 내용 |
 |---|---|
-| A 임재상 | 콜백에서 토큰을 주는 방식(가정 5). 가입 입력 규칙(가정 6) |
+| A 임재상 | 가입 입력 규칙(가정 6) |
 | B 김진형 | 지역 값(가정 8). 목록 정렬 옵션(가정 10) |
 | C 천승혁 | 금액 계산식(가정 11). PENDING 만료 시간(가정 12). 취소 가능 시점(가정 13). `PAYMENT.used_point` 컬럼 추가 여부(가정 15) |
 | D 최건 | 취소 시 적립 포인트 처리(가정 20) |
