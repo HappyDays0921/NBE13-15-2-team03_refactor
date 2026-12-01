@@ -16,12 +16,15 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartFile;
 
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -99,6 +102,26 @@ class GlobalExceptionHandlerWebTest {
                 .andExpect(jsonPath("$.errors").doesNotExist());
     }
 
+    @Test
+    @DisplayName("필수 파트가 없으면 파트 이름을 field로 알려준다")
+    void missingPart() throws Exception {
+        mockMvc.perform(multipart("/test/part"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("INVALID_INPUT"))
+                .andExpect(jsonPath("$.errors", hasSize(1)))
+                .andExpect(jsonPath("$.errors[0].field").value("file"))
+                .andExpect(jsonPath("$.errors[0].reason").value("필수 값입니다."));
+    }
+
+    @Test
+    @DisplayName("multipart가 아닌 요청은 errors 없이 400 INVALID_INPUT으로 응답한다")
+    void notMultipart() throws Exception {
+        mockMvc.perform(post("/test/part").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("INVALID_INPUT"))
+                .andExpect(jsonPath("$.errors").doesNotExist());
+    }
+
     enum Sort {
         LATEST, PRICE_ASC
     }
@@ -127,6 +150,11 @@ class GlobalExceptionHandlerWebTest {
         @GetMapping("/test/enum")
         ApiResponse<Sort> sort(@RequestParam Sort sort) {
             return ApiResponse.success(sort);
+        }
+
+        @PostMapping("/test/part")
+        ApiResponse<Void> part(@RequestPart("file") MultipartFile file) {
+            return ApiResponse.success();
         }
 
         @PostMapping("/test/upload")
