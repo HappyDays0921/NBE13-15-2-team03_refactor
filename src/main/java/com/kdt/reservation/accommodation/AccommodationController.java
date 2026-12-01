@@ -90,6 +90,7 @@ public class AccommodationController {
             @RequestParam(required = false) LocalDate to, Long roomId
     ){
         return this.accommodationService.getReservedList(accommodationId,from,to,roomId);
+    }
     // 내 숙소 목록. GET /api/accommodations/me (명세 7.1, 권한: HOST)
     // "/me" 는 고정 경로라 "/{id}" 보다 먼저 매칭된다.
     @GetMapping("/me")
