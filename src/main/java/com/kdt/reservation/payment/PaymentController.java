@@ -4,10 +4,7 @@ import com.kdt.reservation.common.response.ApiResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequiredArgsConstructor
@@ -21,6 +18,15 @@ public class PaymentController {
             @AuthenticationPrincipal Long userId,
             @Valid @RequestBody PaymentRequest request){
         return this.paymentService.executePay(reservationId,userId,request);
+    }
+
+    //10.2 결제 내역 조회 GET /api/reservations/{id}/payments
+    @GetMapping("/api/reservations/{id}/payments")
+    public ApiResponse<PaymentListResponse> getPayment(
+            @PathVariable("id") Long reservationId,
+            @AuthenticationPrincipal Long userId
+    ){
+        return this.paymentService.getPayment(reservationId,userId);
     }
 
 }

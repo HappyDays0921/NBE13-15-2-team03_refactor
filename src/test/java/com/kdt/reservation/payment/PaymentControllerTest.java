@@ -16,6 +16,7 @@ import java.time.LocalDateTime;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -154,4 +155,27 @@ public class PaymentControllerTest {
                 .andExpect(jsonPath("$.error").value("INSUFFICIENT_POINT"));
     }
 
+    //10.2 정상동작
+    @Test
+    void getPayment_success() throws Exception{
+        PaymentListResponse response = new PaymentListResponse(
+                9001L,PayMethod.CARD,PayStatus.PAID,20000, 5000,
+                LocalDateTime.of(2026,12,1,15,3),
+                LocalDateTime.of(2026,12,1,15,4),
+                null
+        );
+
+        given(paymentService.getPayment(eq(501L),any()))
+                .willReturn(ApiResponse.success(response));
+
+        mvc.perform(
+                get("/api/reservations/501/payments"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.paymentId").value(9001L))
+                .andExpect(jsonPath("$.data.method").value("CARD"))
+                .andExpect(jsonPath("$.data.amount").value(20000))
+                .andExpect(jsonPath("$.data.usedPoint").value(5000))
+                .andExpect(jsonPath("$.data.cancelledAt").doesNotExist());
+
+    }
 }

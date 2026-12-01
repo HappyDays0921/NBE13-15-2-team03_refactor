@@ -12,4 +12,16 @@ public record PaymentListResponse(
         LocalDateTime paidAt,
         LocalDateTime cancelledAt
 ) {
+    public static PaymentListResponse from(Payment payment,int usedPoint) {
+        return new PaymentListResponse(
+                payment.getId(),
+                payment.getPayMethod(),
+                payment.getPayStatus(),
+                payment.getAmount(),
+                usedPoint,
+                payment.getCreated_at(),
+                payment.getPaid_at(),
+                payment.getCancelled_at()
+                );
+    }
 }

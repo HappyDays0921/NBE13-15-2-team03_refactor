@@ -30,6 +30,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(ReservationController.class)
 @AutoConfigureMockMvc(addFilters = false)
 public class ReservationControllerTest {
+    private final LocalDateTime TEST_9_4_LOCALDATETIME = LocalDateTime.of(2026,12,26,15,15);
 
     @Autowired
     private MockMvc mvc;
@@ -256,6 +257,81 @@ public class ReservationControllerTest {
                         .param("status","WrongStatus"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("INVALID_INPUT"));
+
+    }
+
+    //9.4 정상동작
+    @Test
+    void cancel_success()throws Exception{
+
+        ReservationCancelledResponse.RefundSummary refundSummary
+                = new ReservationCancelledResponse.RefundSummary(20000,5000);
+        ReservationCancelledResponse response = new ReservationCancelledResponse(
+                9001L,Status.CANCELLED,
+                LocalDateTime.of(2026,12,26,15,15),
+                refundSummary);
+
+        given(reservationService.cancel(
+                any(),any()
+        )).willReturn(ApiResponse.success(response));
+
+        mvc.perform(
+                post("/api/reservations/501/cancel")
+                        .contentType("application/json"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.reservationId").value(9001))
+                .andExpect(jsonPath("$.data.status").value("CANCELLED"))
+                .andExpect(jsonPath("$.data.refund.amount").value(20000))
+                .andExpect(jsonPath("$.data.refund.refundedPoint").value(5000));
+
+
+    }
+
+    //9.4 예약이 없는 경우 404
+    @Test
+    void cancel_RESERVATION_NOT_FOUND() throws Exception{
+
+        given(reservationService.cancel(any(),any())).willThrow(new BusinessException(ErrorCode.RESERVATION_NOT_FOUND));
+
+        mvc.perform(
+                post("/api/reservations/111111/cancel")
+                        .contentType("application/json"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error").value("RESERVATION_NOT_FOUND"));
+
+    }
+    //9.4 예약에서 유저id와 현재 userId가 안맞는경우 409
+    @Test
+    void cancel_RESERVATION_ACCESS_DENIED() throws Exception{
+        given(reservationService.cancel(any(),any())).willThrow(new BusinessException(ErrorCode.RESERVATION_ACCESS_DENIED));
+
+        mvc.perform(
+                        post("/api/reservations/501/cancel")
+                                .contentType("application/json"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error").value("RESERVATION_ACCESS_DENIED"));
+    }
+    //9.4 상태가 pending이나 confirm이 아닌경우 403
+    @Test
+    void cancel_RESERVATION_ALREADY_CANCELLED() throws Exception{
+        given(reservationService.cancel(any(),any())).willThrow(new BusinessException(ErrorCode.RESERVATION_ALREADY_CANCELLED));
+
+        mvc.perform(
+                        post("/api/reservations/501/cancel")
+                                .contentType("application/json"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value("RESERVATION_ALREADY_CANCELLED"));
+
+    }
+    //9.4 체크인 취소기한이 아닌경우 409
+    @Test
+    void cancel_CANCEL_PERIOD_EXPIRED() throws Exception{
+        given(reservationService.cancel(any(),any())).willThrow(new BusinessException(ErrorCode.CANCEL_PERIOD_EXPIRED));
+        mvc.perform(
+                        post("/api/reservations/501/cancel")
+                                .contentType("application/json"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value("CANCEL_PERIOD_EXPIRED"));
 
     }
 

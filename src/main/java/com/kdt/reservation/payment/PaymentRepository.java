@@ -11,7 +11,7 @@ public interface PaymentRepository extends JpaRepository<Payment,Long> {
     @Query("""
                 SELECT p
                 FROM Payment p
-                WHERE p.reservation.id =: reservationId
+                WHERE p.reservation.id =:reservationId
                 """)
     public Optional<Payment> findByReservationId(@Param("reservationId")Long reservationId);
 }
