@@ -1,5 +1,8 @@
 package com.kdt.reservation.accommodation;
 
+import com.kdt.reservation.accommodation.dto.*;
+import com.kdt.reservation.accommodation.dto.AccommodationDetailResponse.FeatureInfo;
+import com.kdt.reservation.accommodation.dto.AccommodationDetailResponse.RoomInfo;
 import com.kdt.reservation.accommodation.dto.AccommodationCreateRequest;
 import com.kdt.reservation.accommodation.dto.AccommodationCreateResponse;
 import com.kdt.reservation.accommodation.dto.AccommodationDetailResponse;
@@ -14,10 +17,14 @@ import com.kdt.reservation.common.Feature;
 import com.kdt.reservation.common.FeatureTarget;
 import com.kdt.reservation.common.exception.BusinessException;
 import com.kdt.reservation.common.exception.ErrorCode;
+import com.kdt.reservation.common.response.ApiResponse;
 import com.kdt.reservation.feature.FeatureRepository;
+import com.kdt.reservation.reservation.Reservation;
+import com.kdt.reservation.reservation.ReservationRepository;
 import com.kdt.reservation.reservation.Status;
 import com.kdt.reservation.review.ReviewService;
 import com.kdt.reservation.review.ReviewSummary;
+import com.kdt.reservation.room.*;
 import com.kdt.reservation.room.Room;
 import com.kdt.reservation.room.RoomFeature;
 import com.kdt.reservation.room.RoomFeatureRepository;
@@ -33,7 +40,10 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.*;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -70,6 +80,8 @@ public class AccommodationService {
     // 편의시설 조건이 없을 때 조회문의 in (...) 자리에 넣는 값. 빈 목록은 넣을 수 없어서 쓰는 자리 채움이다.
     private static final List<Long> NO_FEATURE_IDS = List.of(-1L);
 
+    private final ReservationRepository reservationRepository;
+    private final Clock clock;
     // 아래는 숙소 관리(#38~#41)를 위해 추가한 것이다. 등록할 때 토큰의 회원을 호스트로 저장하려고 쓴다.
     private final UserService userService;
 
@@ -203,6 +215,56 @@ public class AccommodationService {
 
         Map<Long, AccommodationSummaryResponse> summaryById = getSummaries(idPage.getContent());
         return idPage.map(summaryById::get);
+    }
+
+    //객실별 예약 불가 날짜 조회(명세 6.3 이슈 #80)
+    @Transactional(readOnly = true)
+    public ApiResponse<ReservedRooms> getReservedList(Long accommodationId,
+                                                                           LocalDate from, LocalDate to, Long roomId){
+
+        this.accommodationRepository.findActiveById(accommodationId)
+                .orElseThrow(()->new BusinessException(ErrorCode.ACCOMMODATION_NOT_FOUND));
+        //기본값이 오늘부터
+        LocalDate start = from;
+        if(from == null)
+            start=LocalDate.now(this.clock);
+        LocalDate end = to;
+        if(end == null)
+            end = start.plusDays(60);
+        //90일보다 크거 end가 start보다 앞선경우
+        if(ChronoUnit.DAYS.between(start,end)>90 || ChronoUnit.DAYS.between(start,end)<=0)
+            throw new BusinessException(ErrorCode.INVALID_DATE_RANGE);
+
+
+        List<Room> rooms = this.roomRepository.findActiveByAccommodationId(accommodationId);
+        if(roomId != null){
+            List<Room>filtered = new ArrayList<>();
+            for(Room r:rooms){
+                if(r.getId().equals(roomId))
+                    filtered.add(r);
+            }
+            if(filtered.isEmpty())
+                throw new BusinessException(ErrorCode.ROOM_NOT_FOUND);
+            rooms = filtered;
+        }
+
+        //이거는 쿼리를 통해서 기간 내 예약만을 가져온것
+        List<Reservation> reservationList = this.reservationRepository.findByAccommodationId(accommodationId, start, end,ACTIVE_RESERVATION_STATUSES);
+
+        //room마다 예약된 날짜를 묶어본다
+        ArrayList<RoomList> roomList = new ArrayList<>();
+        for(Room room:rooms) {
+            List<reservedRanges> ranges = new ArrayList<>();
+            //room 아이디에 맞는 예약건수다 전부 add
+            for (Reservation r : reservationList) {
+                if (r.getRoom().getId().equals(room.getId()))
+                    ranges.add(reservedRanges.from(r));
+            }
+            //add된 ranges를 반환
+            roomList.add(new RoomList(room.getId(),room.getName(),ranges));
+        }
+        ReservedRooms dto = ReservedRooms.from(accommodationId,start,end,roomList);
+        return ApiResponse.success(dto);
     }
 
     // 최저 가격이 최고 가격보다 크면 400 INVALID_PRICE_RANGE

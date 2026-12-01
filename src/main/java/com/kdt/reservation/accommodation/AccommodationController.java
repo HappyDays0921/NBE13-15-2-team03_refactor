@@ -5,6 +5,7 @@ import com.kdt.reservation.accommodation.dto.AccommodationCreateResponse;
 import com.kdt.reservation.accommodation.dto.AccommodationDetailResponse;
 import com.kdt.reservation.accommodation.dto.AccommodationSearchCondition;
 import com.kdt.reservation.accommodation.dto.AccommodationSummaryResponse;
+import com.kdt.reservation.accommodation.dto.ReservedRooms;
 import com.kdt.reservation.accommodation.dto.AccommodationUpdateRequest;
 import com.kdt.reservation.accommodation.dto.AccommodationUpdateResponse;
 import com.kdt.reservation.accommodation.dto.MyAccommodationResponse;
@@ -81,6 +82,14 @@ public class AccommodationController {
         return ApiResponse.page(accommodationService.getList(condition, pageable));
     }
 
+    //객실별 예약 불가 날짜 조회. GET /api/accommodations/{id}/reserved-dates
+    @GetMapping("/{id}/reserved-dates")
+    public ApiResponse<ReservedRooms> getReservedList(
+            @PathVariable("id") Long accommodationId,
+            @RequestParam(required = false) LocalDate from,
+            @RequestParam(required = false) LocalDate to, Long roomId
+    ){
+        return this.accommodationService.getReservedList(accommodationId,from,to,roomId);
     // 내 숙소 목록. GET /api/accommodations/me (명세 7.1, 권한: HOST)
     // "/me" 는 고정 경로라 "/{id}" 보다 먼저 매칭된다.
     @GetMapping("/me")
