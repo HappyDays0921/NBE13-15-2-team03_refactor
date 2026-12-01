@@ -25,6 +25,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtProvider jwtProvider;
     private final RefreshTokenStore refreshTokenStore;
+    private final AccessTokenRevocationStore revocationStore;
     private final PointService pointService;
 
     @Transactional
@@ -137,10 +138,11 @@ public class AuthService {
     /**
      * 로그아웃 (api-spec 3.4)
      * 저장소의 refresh 를 지운다 → 이후 재발급 불가.
-     * 이미 발급된 access 토큰은 만료 시각(최대 30분)까지는 유효하다 (명세대로)
+     * 이미 발급된 access 토큰은도 바로 무효화로 변경
      */
     public void logout(Long userId) {
         refreshTokenStore.delete(userId);
+        revocationStore.revokeAll(userId);
     }
 
     /**

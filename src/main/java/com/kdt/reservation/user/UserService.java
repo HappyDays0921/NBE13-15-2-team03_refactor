@@ -1,6 +1,7 @@
 package com.kdt.reservation.user;
 
 import com.kdt.reservation.accommodation.AccommodationRepository;
+import com.kdt.reservation.auth.AccessTokenRevocationStore;
 import com.kdt.reservation.auth.RefreshTokenStore;
 import com.kdt.reservation.common.exception.BusinessException;
 import com.kdt.reservation.common.exception.ErrorCode;
@@ -37,6 +38,7 @@ public class UserService {
     private final SocialUserRepository socialUserRepository;
     private final PasswordEncoder passwordEncoder;
     private final RefreshTokenStore refreshTokenStore;
+    private final AccessTokenRevocationStore revocationStore;
     private final ReservationRepository reservationRepository;
     private final AccommodationRepository accommodationRepository;
     private final RoomRepository roomRepository;
@@ -97,6 +99,7 @@ public class UserService {
 
         // 4. refresh 삭제 → 다른 기기 포함 재발급 불가
         refreshTokenStore.delete(userId);
+        revocationStore.revokeAll(userId);
     }
 
 
@@ -133,6 +136,7 @@ public class UserService {
 
         // 4. refresh 삭제 → 재발급 불가. access 는 최대 30분 남지만 findActiveUser 에서 401
         refreshTokenStore.delete(userId);
+        revocationStore.revokeAll(userId);
     }
 
 
