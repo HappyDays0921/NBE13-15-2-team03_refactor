@@ -48,6 +48,7 @@
 | 27 | 리뷰 제목·본문의 공백 | `title`, `body`는 보내지 않아도 되지만, 보냈다면 빈 문자열이나 공백만으로는 안 된다(400 `INVALID_INPUT`). `imageUrls`의 요소도 같다 | 12.1, 12.4 | D |
 | 28 | 삭제한 리뷰와 `hasReview` | 리뷰를 삭제해도 그 예약의 `hasReview`는 true로 남는다. 그 예약에는 리뷰를 다시 쓸 수 없으므로(16번), false로 돌리면 쓸 수 없는 '리뷰 쓰기'가 화면에 보이게 된다 | 9.2, 12.5 | C, D |
 | 29 | Access 토큰 즉시 무효화 | 로그아웃·비밀번호 변경·탈퇴 시 그 사용자에게 이미 발급된 Access 토큰을 다른 기기 것까지 모두 즉시 무효로 한다. 사용자별 무효화 시각을 Redis 에 저장하고(key `reservation:revoked-before:{userId}`, TTL = Access 수명), 발급 시각이 그보다 이른 토큰은 401 `UNAUTHORIZED` | 3.4, 5.3, 5.4 | A |
+| 30 | 로그인 실패 제한 | 같은 `loginId` 로 10분 안에 5번 실패하면 10분 동안 잠근다. 잠긴 동안은 비밀번호를 확인하지 않고 429 `LOGIN_LOCKED`. 없는 아이디도 똑같이 센다(아이디 존재 여부가 드러나지 않게). 성공하면 실패 횟수를 초기화한다. Redis 에 저장(key `reservation:login-fail:{loginId}`, `reservation:login-lock:{loginId}`, TTL 10분) | 3.2 | A |
 ## 1. 공통
 
 - Base URL: `/api` (소셜 로그인 경로 2개는 예외)
@@ -139,6 +140,7 @@
 | 공통 | 401 | `UNAUTHORIZED` | Access 토큰 없음, 만료, 위조 |
 | 공통 | 403 | `FORBIDDEN` | 필요한 역할이 아님 |
 | 인증 | 401 | `LOGIN_FAILED` | 아이디 또는 비밀번호 불일치, 탈퇴한 계정 |
+| 인증 | 429 | `LOGIN_LOCKED` | 같은 아이디로 로그인을 5번 실패해 10분 동안 잠김 |
 | 인증 | 401 | `INVALID_REFRESH_TOKEN` | Refresh 토큰 만료, 위조, 폐기됨 |
 | 인증 | 409 | `DUPLICATE_LOGIN_ID` | 이미 사용 중인 아이디 |
 | 회원 | 409 | `DUPLICATE_PHONE` | 이미 사용 중인 전화번호 |
@@ -322,7 +324,9 @@ Set-Cookie: refreshToken=eyJhbGciOiJIUzI1NiJ9...; Path=/api/auth; Max-Age=120960
 
 아이디와 비밀번호 중 어느 쪽이 틀렸는지는 알려주지 않는다.
 
-**에러**: 400 `INVALID_INPUT`, 401 `LOGIN_FAILED`
+**에러**: 400 `INVALID_INPUT`, 401 `LOGIN_FAILED`, 429 `LOGIN_LOCKED`
+
+같은 아이디로 10분 안에 5번 실패하면 10분 동안 로그인할 수 없다. 잠긴 동안은 비밀번호가 맞아도 429 `LOGIN_LOCKED` 다(0-1의 30번).
 
 ### 3.3 토큰 재발급
 
