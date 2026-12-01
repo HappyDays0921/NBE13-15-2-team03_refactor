@@ -3,6 +3,7 @@ package com.kdt.reservation.accommodation;
 import com.kdt.reservation.accommodation.dto.AccommodationDetailResponse;
 import com.kdt.reservation.accommodation.dto.AccommodationSearchCondition;
 import com.kdt.reservation.accommodation.dto.AccommodationSummaryResponse;
+import com.kdt.reservation.accommodation.dto.ReservedRooms;
 import com.kdt.reservation.common.response.ApiResponse;
 import com.kdt.reservation.common.response.PageResponse;
 import com.kdt.reservation.review.ReviewService;
@@ -72,5 +73,15 @@ public class AccommodationController {
         AccommodationSearchCondition condition = new AccommodationSearchCondition(
                 region, type, featureIds, minPrice, maxPrice, guestCount, checkIn, checkOut, sort);
         return ApiResponse.page(accommodationService.getList(condition, pageable));
+    }
+
+    //객실별 예약 불가 날짜 조회. GET /api/accommodations/{id}/reserved-dates
+    @GetMapping("/{id}/reserved-dates")
+    public ApiResponse<ReservedRooms> getReservedList(
+            @PathVariable("id") Long accommodationId,
+            @RequestParam(required = false) LocalDate from,
+            @RequestParam(required = false) LocalDate to, Long roomId
+    ){
+        return this.accommodationService.getReservedList(accommodationId,from,to,roomId);
     }
 }
