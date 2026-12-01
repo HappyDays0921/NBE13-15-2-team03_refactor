@@ -1,5 +1,6 @@
 package com.kdt.reservation.auth.jwt;
 
+import com.kdt.reservation.auth.AccessTokenRevocationStore;
 import com.kdt.reservation.auth.TokenFailedException;
 import io.jsonwebtoken.Claims;
 import jakarta.servlet.FilterChain;
@@ -20,8 +21,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private static final String BEARER_PREFIX = "Bearer ";
-
     private final JwtProvider jwtProvider;
+    private final AccessTokenRevocationStore revocationStore;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request,
@@ -39,6 +40,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
                 Long userId = jwtProvider.getUserId(claims);
                 String role = jwtProvider.getRole(claims);
+
+                // 로그아웃·비밀번호 변경·탈퇴로 취소된 토큰이면 가짜 토큰과 똑같이 처리 (→ 401)
+                if (revocationStore.isRevoked(userId, jwtProvider.getIssuedAtEpochSecond(claims))){
+                    throw new TokenFailedException();
+                }
 
                 // 누구인지(userId) + 권한(ROLE_GUEST 등)
                 UsernamePasswordAuthenticationToken authentication =

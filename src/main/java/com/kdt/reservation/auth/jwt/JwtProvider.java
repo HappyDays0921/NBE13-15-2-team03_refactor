@@ -114,4 +114,16 @@ public class JwtProvider {
     public String getType(Claims claims) {
         return claims.get(CLAIM_TYPE, String.class);
     }
+
+
+    /**
+     * 토큰 발급 시각(iat)을 초 단위로. 즉시 무효화 확인에 쓴다
+     * 우리가 만든 토큰은 항상 iat 가 있어서, 없으면 우리가 만든 토큰이 아니라고 보고 거부한다
+     */
+    public long getIssuedAtEpochSecond(Claims claims) {
+        if (claims.getIssuedAt() == null) {
+            throw new TokenFailedException();
+        }
+        return claims.getIssuedAt().toInstant().getEpochSecond();
+    }
 }
