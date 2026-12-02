@@ -49,6 +49,7 @@
 | 28 | 삭제한 리뷰와 `hasReview` | 리뷰를 삭제해도 그 예약의 `hasReview`는 true로 남는다. 그 예약에는 리뷰를 다시 쓸 수 없으므로(16번), false로 돌리면 쓸 수 없는 '리뷰 쓰기'가 화면에 보이게 된다 | 9.2, 12.5 | C, D |
 | 29 | Access 토큰 즉시 무효화 | 로그아웃·비밀번호 변경·탈퇴 시 그 사용자에게 이미 발급된 Access 토큰을 다른 기기 것까지 모두 즉시 무효로 한다. 사용자별 무효화 시각을 Redis 에 저장하고(key `reservation:revoked-before:{userId}`, TTL = Access 수명), 발급 시각이 그보다 이른 토큰은 401 `UNAUTHORIZED` | 3.4, 5.3, 5.4 | A |
 | 30 | 로그인 실패 제한 | 같은 `loginId` 로 10분 안에 5번 실패하면 10분 동안 잠근다. 잠긴 동안은 비밀번호를 확인하지 않고 429 `LOGIN_LOCKED`. 없는 아이디도 똑같이 센다(아이디 존재 여부가 드러나지 않게). 성공하면 실패 횟수를 초기화한다. Redis 에 저장(key `reservation:login-fail:{loginId}`, `reservation:login-lock:{loginId}`, TTL 10분) | 3.2 | A |
+| 31 | 호스트 차단 | 호스트가 자기 숙소에 예약한 적 있는 게스트를 차단한다(`host_block` 테이블). 차단되면 그 호스트 숙소의 새 예약만 403 `BLOCKED_BY_HOST`("현재 이 숙소는 예약할 수 없습니다.")로 막고, 숙소는 그대로 보인다(비로그인 조회와 일관되게). 기존 예약은 유지. 해제하면 행을 삭제 | 9.1, 13     | A |
 ## 1. 공통
 
 - Base URL: `/api` (소셜 로그인 경로 2개는 예외)
@@ -163,6 +164,10 @@
 | 예약 | 409 | `RESERVATION_DATE_CONFLICT` | 같은 객실에 날짜가 겹치는 예약이 있음 |
 | 예약 | 409 | `RESERVATION_ALREADY_CANCELLED` | 이미 취소된 예약 |
 | 예약 | 409 | `CANCEL_PERIOD_EXPIRED` | 취소 가능 시점이 지남 |
+| 호스트 차단 | 400 | `BLOCK_NOT_ALLOWED` | 자기 자신, GUEST 가 아닌 회원, 탈퇴·없는 회원, 내 숙소에 예약한 적 없는 회원 |
+| 호스트 차단 | 403 | `BLOCKED_BY_HOST` | 숙소 주인이 차단한 게스트의 예약. 메시지는 차단 사실을 드러내지 않는다 |
+| 호스트 차단 | 404 | `BLOCK_NOT_FOUND` | 해제하려는 차단이 없음 |
+| 호스트 차단 | 409 | `GUEST_ALREADY_BLOCKED` | 이미 차단한 게스트 |
 | 결제 | 400 | `INVALID_POINT_AMOUNT` | 사용 포인트가 음수이거나 결제 금액보다 큼 |
 | 결제 | 409 | `RESERVATION_NOT_PAYABLE` | 예약이 PENDING이 아님 (이미 결제, 취소, 만료) |
 | 결제 | 409 | `INSUFFICIENT_POINT` | 보유 포인트 부족 |
@@ -1102,7 +1107,7 @@ Set-Cookie: refreshToken=eyJhbGciOiJIUzI1NiJ9...; Path=/api/auth; Max-Age=120960
 }
 ```
 
-**에러**: 400 `INVALID_INPUT`, 400 `INVALID_DATE_RANGE`, 400 `GUEST_COUNT_EXCEEDED`, 401 `UNAUTHORIZED`, 403 `FORBIDDEN`, 404 `ROOM_NOT_FOUND`, 409 `ROOM_NOT_AVAILABLE`, 409 `RESERVATION_DATE_CONFLICT`
+**에러**: 400 `INVALID_INPUT`, 400 `INVALID_DATE_RANGE`, 400 `GUEST_COUNT_EXCEEDED`, 401 `UNAUTHORIZED`, 403 `FORBIDDEN`, 403 `BLOCKED_BY_HOST`, 404 `ROOM_NOT_FOUND`, 409 `ROOM_NOT_AVAILABLE`, 409 `RESERVATION_DATE_CONFLICT`
 
 ### 9.2 내 예약 목록
 
@@ -1673,13 +1678,48 @@ soft delete다. 삭제한 리뷰는 목록과 평균 평점 계산에서 빠진�
 - `file` 파트가 없거나, 빈 파일이거나, `multipart/form-data` 요청이 아니면 400 `INVALID_INPUT`이다.
 - 내용이 jpg, png, webp가 아니면 400 `INVALID_FILE_TYPE`이다.
 
-## 13. 담당자별 확인 요청
+
+## 13. 호스트 차단
+
+호스트가 자기 숙소에 예약한 적 있는 게스트를 차단한다(0-1의 31번). 차단된 게스트는 그 호스트의 숙소만 새로 예약할 수 없고(9.1, 403 `BLOCKED_BY_HOST`), 조회·로그인·다른 숙소 예약은 그대로다. 이미 잡혀 있는 예약은 그대로 둔다.
+
+### 13.1 차단
+
+`POST /api/host/blocks` · 권한: HOST
+
+| 필드 | 타입 | 필수 | 검증 |
+|---|---|---|---|
+| `guestId` | long | 필수 | 내 숙소에 예약한 적 있는 GUEST |
+| `reason` | string | 선택 | 255자 이하. 호스트만 보는 메모 |
+
+**응답 201** `data`: `blockId`, `guestId`, `guestNickname`, `reason`, `createdAt`
+
+**에러**: 400 `INVALID_INPUT`, 400 `BLOCK_NOT_ALLOWED`, 401 `UNAUTHORIZED`, 403 `FORBIDDEN`, 409 `GUEST_ALREADY_BLOCKED`
+
+### 13.2 해제
+
+`DELETE /api/host/blocks/{guestId}` · 권한: HOST
+
+**응답 200**: `data`는 null.
+
+**에러**: 401 `UNAUTHORIZED`, 403 `FORBIDDEN`, 404 `BLOCK_NOT_FOUND`
+
+### 13.3 내 차단 목록
+
+`GET /api/host/blocks` · 권한: HOST · 쿼리 `page`, `size`
+
+최신순. **응답 200** `data`: 페이지 응답(1.3), `content[]`는 13.1 응답과 같다.
+
+**에러**: 401 `UNAUTHORIZED`, 403 `FORBIDDEN`
+
+
+## 14. 담당자별 확인 요청
 
 각 담당자가 자기 절을 읽고 아래 항목을 확정하면, 0절의 가정을 0-1로 옮기고 본문을 고친다. 이미 확정된 항목은 0-1에 있으니 구현 전에 자기 담당 행을 확인한다.
 
 | 담당 | 확인할 내용 |
 |---|---|
-| A 임재상 | 콜백에서 토큰을 주는 방식(가정 5). 가입 입력 규칙(가정 6) |
+| A 임재상 | 가입 입력 규칙(가정 6) |
 | B 김진형 | 지역 값(가정 8). 목록 정렬 옵션(가정 10) |
 | C 천승혁 | 금액 계산식(가정 11). PENDING 만료 시간(가정 12). 취소 가능 시점(가정 13). `PAYMENT.used_point` 컬럼 추가 여부(가정 15) |
 | D 최건 | 취소 시 적립 포인트 처리(가정 20) |
