@@ -1,4 +1,4 @@
-package com.kdt.reservation.common;
+package com.kdt.reservation.feature;
 
 import jakarta.persistence.*;
 import lombok.Getter;
