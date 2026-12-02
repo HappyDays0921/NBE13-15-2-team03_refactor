@@ -61,7 +61,7 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
     List<Reservation> findByAccommodationId(@Param("accommodationId")Long accommodationId,
                                             @Param("from")LocalDate from,
                                             @Param("to")LocalDate to,
-                                            @Param("status")List<Status>statuses);
+                                            @Param("statuses") List<Status> statuses);
 
 
     /**
