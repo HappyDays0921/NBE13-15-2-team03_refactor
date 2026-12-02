@@ -1,12 +1,15 @@
 package com.kdt.reservation.room;
 
+import com.kdt.reservation.reservation.Status;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 public interface RoomRepository extends JpaRepository<Room,Long> {
 
@@ -69,4 +72,25 @@ public interface RoomRepository extends JpaRepository<Room,Long> {
             """)
     int softDeleteAllByAccommodationId(@Param("accommodationId") Long accommodationId,
                                        @Param("now") LocalDateTime now);
+
+    // 삭제되지 않은 객실 하나를 숙소와 함께 가져온다 (명세 8.2, 8.3). 숙소가 삭제된 객실은 찾지 않는다.
+    @Query("""
+            select r from Room r
+            join fetch r.accommodation a
+            where r.id = :roomId
+              and r.deleted_at is null
+              and a.deleted_at is null
+            """)
+    Optional<Room> findActiveById(@Param("roomId") Long roomId);
+
+    // 객실 삭제 전 확인 (명세 8.3): 이 객실에 체크아웃 전인 예약이 있는지. 기준은 숙소 삭제(7.4)와 같다.
+    @Query("""
+            select count(r) > 0 from Reservation r
+            where r.room.id = :roomId
+              and r.status in :statuses
+              and r.check_out_date >= :today
+            """)
+    boolean existsActiveReservation(@Param("roomId") Long roomId,
+                                    @Param("statuses") List<Status> statuses,
+                                    @Param("today") LocalDate today);
 }

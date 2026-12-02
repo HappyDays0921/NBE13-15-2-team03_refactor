@@ -1,6 +1,8 @@
 package com.kdt.reservation.room;
 
+import com.kdt.reservation.common.Feature;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -31,4 +33,13 @@ public interface RoomFeatureRepository extends JpaRepository<RoomFeature, RoomFe
      */
     @Query("select rf from RoomFeature rf join fetch rf.feature where rf.room.accommodation.id = :accommodationId and rf.room.deleted_at is null order by rf.feature.id asc")
     List<RoomFeature> findByAccommodationId(@Param("accommodationId") Long accommodationId);
+
+    // 객실 하나의 편의시설을 번호 순으로 가져온다. (명세 8.2 응답)
+    @Query("select rf.feature from RoomFeature rf where rf.room.id = :roomId order by rf.feature.id asc")
+    List<Feature> findFeaturesByRoomId(@Param("roomId") Long roomId);
+
+    // 객실의 편의시설 연결을 모두 지운다. 수정에서 편의시설 목록을 통째로 교체할 때 쓴다. (명세 8.2)
+    @Modifying
+    @Query("delete from RoomFeature rf where rf.room.id = :roomId")
+    int deleteAllByRoomId(@Param("roomId") Long roomId);
 }
