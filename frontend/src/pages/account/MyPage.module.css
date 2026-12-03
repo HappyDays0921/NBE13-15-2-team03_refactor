@@ -162,3 +162,13 @@
   white-space: nowrap;
   cursor: pointer;
 }
+
+.welcome {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--positive-soft);
+  color: var(--positive);
+  font-size: 14px;
+  font-weight: 500;
+}

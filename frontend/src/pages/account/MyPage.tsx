@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
+import { useLocation } from 'react-router-dom'
 import { usePointBalance } from '../../api/points.ts'
 import { ApiError } from '../../api/types.ts'
 import { ME_KEY, updateMe, useMe, type Me, type UpdateMeRequest } from '../../api/users.ts'
@@ -50,6 +51,7 @@ export function MyPage() {
 
 function MyPageContent({ me }: { me: Me }) {
   const queryClient = useQueryClient()
+  const location = useLocation()
   const { data: point } = usePointBalance()
   const [values, setValues] = useState(() => toValues(me))
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
@@ -126,6 +128,11 @@ function MyPageContent({ me }: { me: Me }) {
       <div className={styles.sections}>
         <section className={styles.card}>
           <h2 className={styles.cardTitle}>내 정보 수정</h2>
+          {location.state?.newUser && (!me.phone || !me.birthDate) && (
+            <p role="status" className={styles.welcome}>
+              가입을 환영해요. 예약에 필요한 전화번호와 생년월일을 입력해 주세요.
+            </p>
+          )}
           {banner && <Alert>{banner}</Alert>}
           <form className={styles.form} onSubmit={onSubmit} noValidate>
             <Input

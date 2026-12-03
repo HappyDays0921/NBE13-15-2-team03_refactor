@@ -57,10 +57,17 @@ kdt:
     secret: ${JWT_SECRET}
     access-seconds: 1800       # 30분
     refresh-seconds: 1209600   # 14일
-    cookie-secure: false   # 로컬(http)은 false, 배포(https)는 true
+    cookie-secure: ${COOKIE_SECURE:false}
+    cookie-same-site: ${COOKIE_SAME_SITE:Lax}
   login: # 로그인 실패 제한
     max-failures: 5  # 이 횟수만큼 틀리면 잠금
     lock-seconds: 600 # 10분
   gcs:
     bucket: ${GCS_BUCKET}
     credentials-path: ${GCS_CREDENTIALS_PATH}
+  frontend:
+    url: ${FRONTEND_URL:http://localhost:5173}
+  cors:
+    allowed-origins: http://localhost:5173,https://fe.be15-algo-study.xyz
+
+

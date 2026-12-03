@@ -11,6 +11,9 @@ export interface RequestOptions {
   signal?: AbortSignal
 }
 
+// 백엔드 주소. 프론트와 출처가 달라 직접 호출한다
+export const API_BASE: string = import.meta.env.VITE_API_BASE || 'http://localhost:8080'
+
 const AUTH_PATH = '/api/auth/'
 const REISSUE_PATH = '/api/auth/reissue'
 const LOGIN_ROUTE = '/login'
@@ -43,7 +46,7 @@ async function send(method: string, path: string, options: RequestOptions): Prom
   const url = buildUrl(path, options.query)
   const startedAt = performance.now()
   try {
-    const res = await fetch(url, {
+    const res = await fetch(API_BASE + url, {
       method,
       headers,
       body,

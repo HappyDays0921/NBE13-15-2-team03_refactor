@@ -20,13 +20,21 @@ npm run dev
 
 ## 백엔드 연결
 
-개발 서버가 `/api`, `/oauth2`, `/login/oauth2` 요청을 `http://localhost:8080`으로 넘겨 줍니다. 브라우저 입장에서는 같은 주소라서 백엔드에 CORS 설정이 필요 없습니다.
+브라우저가 백엔드 주소(`http://localhost:8080`)를 직접 호출합니다. 프론트와 출처가 달라서 백엔드의 CORS 허용 출처에 프론트 주소가 있어야 하며, `http://localhost:5173`과 `https://fe.be15-algo-study.xyz`는 이미 허용돼 있습니다.
 
-백엔드를 다른 주소로 띄웠다면 실행할 때 지정합니다.
+백엔드를 다른 주소로 띄웠다면 `.env.local`의 `VITE_API_BASE`에 적습니다.
 
 ```bash
-BACKEND_URL=http://localhost:9090 npm run dev
+VITE_API_BASE=http://localhost:9090
 ```
+
+## 소셜 로그인
+
+로그인 화면의 카카오·구글 버튼은 백엔드의 `/oauth2/authorization/{provider}`로 이동합니다. 로그인을 마치면 백엔드가 `/oauth/callback`으로 돌려보내고, 처음 가입한 계정은 내 정보 화면으로 이동합니다.
+
+- 백엔드 `.env`에 카카오·구글 키가 있어야 합니다.
+- 제공자 콘솔에 `http://localhost:8080/login/oauth2/code/kakao`, `http://localhost:8080/login/oauth2/code/google`이 Redirect URI로 등록돼 있어야 합니다.
+- 배포된 프론트(`https://fe.be15-algo-study.xyz`)에서 로컬 백엔드를 쓸 때는 백엔드 `.env`에 `FRONTEND_URL=https://fe.be15-algo-study.xyz`, `COOKIE_SAME_SITE=None`, `COOKIE_SECURE=true`를 넣고 다시 실행합니다. 크롬과 파이어폭스에서만 동작합니다.
 
 ## 시드 계정 빠른 로그인 (선택)
 
@@ -43,7 +51,6 @@ cp .env.example .env.local
 
 - 화면 아래의 개발 도구 바(토큰 남은 시간, 최근 API 호출)는 `npm run dev`로 띄웠을 때만 보입니다.
 - Access 토큰은 메모리에만 두고, 새로고침하면 `POST /api/auth/reissue`로 다시 받습니다.
-- 소셜 로그인 버튼은 아직 연결되지 않았습니다. 후속 이슈에서 다룹니다.
 - 객실 등록·수정·삭제(8.1~8.3)처럼 백엔드에 아직 없는 API는 화면에서 요청하면 실패 응답이 그대로 표시됩니다.
 
 ## 점검
