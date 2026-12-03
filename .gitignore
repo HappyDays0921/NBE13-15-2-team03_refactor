@@ -41,3 +41,8 @@ out/
 *.env
 !.env.example
 gcs-key.json
+
+### Frontend ###
+frontend/design/
+frontend/node_modules/
+frontend/dist/

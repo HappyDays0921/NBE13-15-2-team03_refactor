@@ -1,0 +1,24 @@
+import { QueryClientProvider } from '@tanstack/react-query'
+import { useEffect, useState } from 'react'
+import { RouterProvider } from 'react-router-dom'
+import { DevBar } from './dev/DevBar.tsx'
+import { bootstrap } from './auth/session.ts'
+import { queryClient } from './queryClient.ts'
+import { router } from './routes.tsx'
+
+export default function App() {
+  const [booted, setBooted] = useState(false)
+
+  useEffect(() => {
+    bootstrap().finally(() => setBooted(true))
+  }, [])
+
+  if (!booted) return null
+
+  return (
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router} />
+      {import.meta.env.DEV && <DevBar />}
+    </QueryClientProvider>
+  )
+}
