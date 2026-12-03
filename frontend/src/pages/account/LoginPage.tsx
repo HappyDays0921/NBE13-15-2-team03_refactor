@@ -23,6 +23,7 @@ const SEEDS: { role: Role; loginId: string; who: string }[] = [
 
 function messageOf(e: unknown): string {
   if (e instanceof ApiError && e.code === 'LOGIN_FAILED') return '아이디 또는 비밀번호가 올바르지 않아요.'
+  if (e instanceof ApiError && e.code === 'LOGIN_LOCKED') return '로그인을 여러 번 실패해 잠겼어요. 10분 뒤에 다시 시도해 주세요.'
   if (e instanceof ApiError) return e.message
   return '로그인하지 못했어요.'
 }
