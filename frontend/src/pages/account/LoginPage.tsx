@@ -8,6 +8,7 @@ import { Alert } from '../../components/Alert.tsx'
 import { Badge } from '../../components/Badge.tsx'
 import { Button } from '../../components/Button.tsx'
 import { Input } from '../../components/Input.tsx'
+import { DEV_TOOLS } from '../../dev/devTools.ts'
 import { ROLE_BADGE, type Role } from '../../lib/labels.ts'
 import styles from './LoginPage.module.css'
 
@@ -26,7 +27,7 @@ function messageOf(e: unknown): string {
   return '로그인하지 못했어요.'
 }
 
-// 로그인 화면. 개발 모드에서는 시드 계정 빠른 로그인을 함께 보여 준다
+// 로그인 화면. 개발 도구가 켜져 있으면 시드 계정 빠른 로그인을 함께 보여 준다
 export function LoginPage() {
   const location = useLocation()
   const { user } = useAuth()
@@ -104,7 +105,7 @@ export function LoginPage() {
         </p>
       </section>
 
-      {import.meta.env.DEV && (
+      {DEV_TOOLS && (
         <section aria-labelledby="seed-title" className={styles.seed}>
           <div className={styles.seedHead}>
             <span className={styles.dev}>DEV</span>

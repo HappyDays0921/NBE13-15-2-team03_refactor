@@ -1,6 +1,6 @@
 # frontend
 
-API를 화면에서 직접 눌러 보며 시연하고 테스트하는 웹 프론트엔드입니다. 백엔드 빌드와 분리된 별도 프로젝트이며 운영 배포 대상이 아닙니다.
+API를 화면에서 직접 눌러 보며 시연하고 테스트하는 웹 프론트엔드입니다. 백엔드 빌드와 분리된 별도 프로젝트이며, 시연용으로 `https://fe.be15-algo-study.xyz`에 배포합니다.
 
 - 스택: React, Vite, TypeScript, React Router, TanStack Query, CSS Modules
 - 데스크톱 전용(1440px 고정)
@@ -49,9 +49,37 @@ cp .env.example .env.local
 
 ## 알아 둘 점
 
-- 화면 아래의 개발 도구 바(토큰 남은 시간, 최근 API 호출)는 `npm run dev`로 띄웠을 때만 보입니다.
+- 화면 아래의 개발 도구 바(토큰 남은 시간, 최근 API 호출)와 시드 계정 빠른 로그인은 `npm run dev`에서는 항상 보이고, 빌드본에서는 `VITE_DEV_TOOLS=true`로 빌드했을 때만 보입니다.
 - Access 토큰은 메모리에만 두고, 새로고침하면 `POST /api/auth/reissue`로 다시 받습니다.
 - 객실 등록·수정·삭제(8.1~8.3)처럼 백엔드에 아직 없는 API는 화면에서 요청하면 실패 응답이 그대로 표시됩니다.
+
+## 배포
+
+develop에 병합된 변경에 `frontend/`가 들어 있으면 GitHub Actions(`.github/workflows/frontend.yml`)가 린트와 빌드를 돌리고, 통과하면 결과물(`dist/`)을 서버의 `/var/www/frontend/`로 복사합니다. 서버는 GCP Compute Engine VM이고 nginx가 정적 파일을 제공합니다(`deploy/nginx.conf`).
+
+**환경변수**는 빌드할 때 JS 안에 값으로 들어갑니다. 서버에는 `.env`가 없고, GitHub secret `FRONTEND_ENV`에 `.env` 내용 전체를 넣어 관리합니다. 변수를 추가하거나 바꿀 때는 이 secret의 값을 고친 뒤 Actions에서 워크플로를 다시 실행합니다. 배포된 JS는 누구나 볼 수 있으니 비밀 값은 넣지 않습니다.
+
+```
+VITE_API_BASE=http://localhost:8080
+VITE_DEV_TOOLS=true
+VITE_SEED_PASSWORD=...
+```
+
+| secret | 내용 |
+|---|---|
+| `FRONTEND_ENV` | 위 `.env` 내용 전체 |
+| `DEPLOY_HOST` | 서버 주소 |
+| `DEPLOY_USER` | 배포 전용 계정 |
+| `DEPLOY_SSH_KEY` | 배포 전용 개인키 |
+| `DEPLOY_KNOWN_HOSTS` | 서버의 호스트 키(`ssh-keyscan` 결과) |
+
+**배포된 프론트를 쓸 때**: 배포본은 접속한 사람의 로컬 백엔드(`http://localhost:8080`)를 호출합니다. 백엔드 `.env`에 아래 세 줄을 넣고 다시 실행합니다. 크롬과 파이어폭스에서만 동작합니다.
+
+```
+FRONTEND_URL=https://fe.be15-algo-study.xyz
+COOKIE_SAME_SITE=None
+COOKIE_SECURE=true
+```
 
 ## 점검
 
