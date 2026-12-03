@@ -16,6 +16,10 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.Set;
+
 /**
  * 호스트의 게스트 차단 (블랙리스트)
  * 차단된 게스트는 그 호스트의 숙소만 새로 예약할 수 없다. 로그인·조회·다른 숙소 예약은 그대로
@@ -88,5 +92,14 @@ public class HostBlockService {
      */
     public boolean isBlocked(Long hostId, Long guestId) {
         return hostBlockRepository.existsByHostIdAndGuestId(hostId, guestId);
+    }
+
+    // hostIds 중 이 게스트를 차단한 호스트 id 모음. 목록 화면에서 방마다 isBlocked 를 부르지 않으려고 (N+1 방지)
+    public Set<Long> findBlockingHostIds(Long guestId, Collection<Long> hostIds) {
+        // in () 에 빈 목록을 넣으면 SQL 에러라서 먼저 거른다
+        if (hostIds.isEmpty()) {
+            return Set.of();
+        }
+        return new HashSet<>(hostBlockRepository.findBlockingHostIds(guestId, hostIds));
     }
 }

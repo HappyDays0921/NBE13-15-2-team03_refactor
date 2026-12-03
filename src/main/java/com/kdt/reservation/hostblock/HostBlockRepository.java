@@ -1,5 +1,7 @@
 package com.kdt.reservation.hostblock;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -38,4 +40,8 @@ public interface HostBlockRepository extends JpaRepository<HostBlock, Long> {
             where b.host.id = :hostId
             """)
     Page<HostBlock> findAllByHostId(@Param("hostId") Long hostId, Pageable pageable);
+
+    // 이 게스트를 차단한 호스트 id 들 (hostIds 중에서)
+    @Query("select b.host.id from HostBlock b where b.guest.id = :guestId and b.host.id in :hostIds")
+    List<Long> findBlockingHostIds(@Param("guestId") Long guestId, @Param("hostIds") Collection<Long> hostIds);
 }
