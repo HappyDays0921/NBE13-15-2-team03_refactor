@@ -1,5 +1,6 @@
 import { authStore } from '../auth/authStore.ts'
 import { recordCall } from '../dev/apiLog.ts'
+import { DEV_TOOLS } from '../dev/devTools.ts'
 import { ApiError, type ApiErrorBody, type ApiSuccess, type TokenData } from './types.ts'
 
 type QueryValue = string | number | boolean | null | undefined
@@ -53,11 +54,11 @@ async function send(method: string, path: string, options: RequestOptions): Prom
       credentials: 'include',
       signal: options.signal,
     })
-    if (import.meta.env.DEV) void recordCall(method, url, startedAt, res)
+    if (DEV_TOOLS) void recordCall(method, url, startedAt, res)
     return res
   } catch (e) {
     if (e instanceof DOMException && e.name === 'AbortError') throw e
-    if (import.meta.env.DEV) void recordCall(method, url, startedAt, null)
+    if (DEV_TOOLS) void recordCall(method, url, startedAt, null)
     throw new ApiError(0, 'NETWORK_ERROR', '서버에 연결할 수 없어요.')
   }
 }
