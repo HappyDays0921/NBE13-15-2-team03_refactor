@@ -12,6 +12,7 @@ public enum ErrorCode {
     FORBIDDEN(HttpStatus.FORBIDDEN, "접근 권한이 없습니다."),
 
     LOGIN_FAILED(HttpStatus.UNAUTHORIZED, "아이디 또는 비밀번호가 올바르지 않습니다."),
+    LOGIN_LOCKED(HttpStatus.TOO_MANY_REQUESTS, "로그인 시도가 너무 많습니다. 10분 후 다시 시도해 주세요."),
     INVALID_REFRESH_TOKEN(HttpStatus.UNAUTHORIZED, "유효하지 않은 Refresh 토큰입니다."),
     DUPLICATE_LOGIN_ID(HttpStatus.CONFLICT, "이미 사용 중인 아이디입니다."),
 
@@ -39,6 +40,10 @@ public enum ErrorCode {
     RESERVATION_DATE_CONFLICT(HttpStatus.CONFLICT, "해당 날짜에 이미 예약이 있습니다."),
     RESERVATION_ALREADY_CANCELLED(HttpStatus.CONFLICT, "이미 취소된 예약입니다."),
     CANCEL_PERIOD_EXPIRED(HttpStatus.CONFLICT, "취소 가능 기간이 지났습니다."),
+    BLOCKED_BY_HOST(HttpStatus.FORBIDDEN, "현재 이 숙소는 예약할 수 없습니다."),
+    BLOCK_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "차단할 수 없는 회원입니다."),
+    GUEST_ALREADY_BLOCKED(HttpStatus.CONFLICT, "이미 차단한 회원입니다."),
+    BLOCK_NOT_FOUND(HttpStatus.NOT_FOUND, "차단 내역을 찾을 수 없습니다."),
 
     INVALID_POINT_AMOUNT(HttpStatus.BAD_REQUEST, "사용 포인트가 올바르지 않습니다."),
     RESERVATION_NOT_PAYABLE(HttpStatus.CONFLICT, "결제할 수 없는 예약입니다."),

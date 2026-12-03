@@ -26,6 +26,7 @@ public class AuthService {
     private final JwtProvider jwtProvider;
     private final RefreshTokenStore refreshTokenStore;
     private final AccessTokenRevocationStore revocationStore;
+    private final LoginAttemptStore loginAttemptStore;
     private final PointService pointService;
 
     @Transactional
@@ -63,15 +64,25 @@ public class AuthService {
      * refresh 토큰은 컨트롤러가 쿠키에 담을 수 있게 LoginResult 에 따로 담아 돌려준다
      */
     public LoginResult login(LoginRequest request) {
+        String loginId = request.loginId();
+
+        // 0. 잠겨 있으면 비밀번호를 확인하지 않고 거절 (맞는 비밀번호여도 거절해야 대입 공격이 안 통함)
+        if (loginAttemptStore.isLocked(loginId)) {
+            throw new BusinessException(ErrorCode.LOGIN_LOCKED);
+        }
+
         // 1. 아이디로 회원 찾기. 없거나 탈퇴한 회원이면 실패
         Users user = userRepository.findByLoginId(request.loginId())
                 .filter(u -> !u.isDeleted())     // 탈퇴 회원 걸러내기
-                .orElseThrow(this::loginFailed);
+                .orElseThrow(()-> loginFailed(loginId));
 
         // 2. 비밀번호 비교. BCrypt 는 matches(평문, 해시) 로 비교한다
         if (!passwordEncoder.matches(request.password(), user.getPassword())) {
-            throw loginFailed();
+            throw loginFailed(loginId);
         }
+
+        // 성공: 실패 횟수 초기화
+        loginAttemptStore.reset(loginId);
 
         // 3. 토큰 발급 + refresh 저장
         String accessToken = jwtProvider.createAccessToken(user.getId(), user.getRole());
@@ -174,7 +185,8 @@ public class AuthService {
     }
 
     // 로그인 실패 예외. 두 군데서 써서 메서드로 뺐다
-    private BusinessException loginFailed() {
+    private BusinessException loginFailed(String loginId) {
+        loginAttemptStore.recordFailure(loginId);
         return new BusinessException(ErrorCode.LOGIN_FAILED);
     }
 

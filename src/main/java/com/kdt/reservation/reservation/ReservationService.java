@@ -6,6 +6,7 @@ import com.kdt.reservation.common.exception.BusinessException;
 import com.kdt.reservation.common.exception.ErrorCode;
 import com.kdt.reservation.common.response.ApiResponse;
 import com.kdt.reservation.common.response.PageResponse;
+import com.kdt.reservation.hostblock.HostBlockService;
 import com.kdt.reservation.payment.PayStatus;
 import com.kdt.reservation.payment.Payment;
 import com.kdt.reservation.payment.PaymentRepository;
@@ -43,6 +44,7 @@ public class ReservationService {
     private final Clock clock;
     private final PointService pointService;
     private final AccommodationRepository accommodationRepository;
+    private final HostBlockService hostBlockService; // 임재상 추가 - 호스트 차단 서비스
 
     //9.1 예약 생성
     @Transactional
@@ -54,6 +56,11 @@ public class ReservationService {
         //삭제된 방인경우 deleted_at 값이 존재하므로 null이 아니면 ROOM_NOT_AVAILABLE
         if (room.getDeleted_at() != null)
             throw new BusinessException(ErrorCode.ROOM_NOT_AVAILABLE);
+
+        // 임재상 추가 - 숙소 주인이 이 게스트를 차단했으면 예약 불가 (메시지는 차단 사실을 드러내지 않게)
+        if (hostBlockService.isBlocked(room.getAccommodation().getUser().getId(), userId)) {
+            throw new BusinessException(ErrorCode.BLOCKED_BY_HOST);
+        }
 
         //예약인원이 최대 수용인원보다 많을경우
         if (request.guestCount() > room.getMax_capacity())

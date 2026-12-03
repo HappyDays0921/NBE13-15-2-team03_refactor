@@ -186,6 +186,17 @@ CREATE TABLE point_history (
     CONSTRAINT fk_point_history_reservation FOREIGN KEY (reservation_id) REFERENCES reservation (id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
+CREATE TABLE IF NOT EXISTS host_block (
+    id         BIGINT AUTO_INCREMENT PRIMARY KEY,
+    host_id    BIGINT       NOT NULL,
+    guest_id   BIGINT       NOT NULL,
+    reason     VARCHAR(255) NULL,
+    created_at DATETIME(6)  NOT NULL,
+    CONSTRAINT fk_host_block_host  FOREIGN KEY (host_id)  REFERENCES users (id),
+    CONSTRAINT fk_host_block_guest FOREIGN KEY (guest_id) REFERENCES users (id),
+    CONSTRAINT uk_host_block UNIQUE (host_id, guest_id)
+    );
+
 -- 편의시설 기준 데이터. 모든 환경에 필요한 값이라 더미 데이터가 아니라 스키마와 함께 넣는다.
 INSERT INTO feature (id, code, name, category, target) VALUES
     (1, 'PARKING', '주차장', 'FACILITY', 'ACCOMMODATION'),

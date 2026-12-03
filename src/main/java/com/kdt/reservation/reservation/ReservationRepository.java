@@ -47,6 +47,22 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<Reservation> findWithLockById(Long id);
 
+    //6.3
+    @Query("""
+            SELECT r
+            FROM Reservation r 
+            WHERE r.room.accommodation.id=:accommodationId
+            AND r.check_out_date > :from
+            AND r.check_in_date <= :to
+            AND r.cancelled_at is null
+            AND r.status IN :statuses
+            ORDER BY r.check_in_date,r.id
+            """)
+    List<Reservation> findByAccommodationId(@Param("accommodationId")Long accommodationId,
+                                            @Param("from")LocalDate from,
+                                            @Param("to")LocalDate to,
+                                            @Param("status")List<Status>statuses);
+
 
     /**
      * [회원 탈퇴용 - A 임재상 추가] 이 회원이 예약자인 예약 중, 체크아웃 전이고 진행 중인 게 있는지 (api-spec 5.4 GUEST)
@@ -88,4 +104,15 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
     boolean existsActiveByHostId(@Param("hostId") Long hostId,
                                  @Param("statuses") List<Status> statuses,
                                  @Param("today") LocalDate today);
+
+    /**
+     * [호스트 차단용 - A 임재상 추가] 이 게스트가 이 호스트의 숙소를 예약한 적이 있는지 (상태 무관)
+     * 호스트가 아무 회원 번호나 넣어서 차단하는 걸 막으려고, 내 숙소 손님만 차단할 수 있게 확인한다
+     */
+    @Query("""
+            select count(r) > 0 from Reservation r
+            where r.room.accommodation.user.id = :hostId
+              and r.user.id = :guestId
+            """)
+    boolean existsByHostIdAndGuestId(@Param("hostId") Long hostId, @Param("guestId") Long guestId);
 }
