@@ -12,6 +12,7 @@ import { MyPage } from './pages/account/MyPage.tsx'
 import { OAuthCallbackPage } from './pages/account/OAuthCallbackPage.tsx'
 import { SignupPage } from './pages/account/SignupPage.tsx'
 import { ComponentsPage } from './pages/dev/ComponentsPage.tsx'
+import { HostBlocksPage } from './pages/host/HostBlocksPage.tsx'
 import { HostEditPage } from './pages/host/HostEditPage.tsx'
 import { HostHomePage } from './pages/host/HostHomePage.tsx'
 import { HostReservationsPage } from './pages/host/HostReservationsPage.tsx'
@@ -57,6 +58,7 @@ export const router = createBrowserRouter([
           { path: 'accommodations/:id/edit', element: <HostEditPage /> },
           { path: 'accommodations/:id/rooms', element: <HostRoomsPage /> },
           { path: 'accommodations/:id/reservations', element: <HostReservationsPage /> },
+          { path: 'blocks', element: <HostBlocksPage /> },
           { path: '*', element: host('페이지를 찾을 수 없어요') },
         ],
       },

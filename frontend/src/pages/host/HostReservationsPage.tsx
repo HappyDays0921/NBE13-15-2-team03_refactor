@@ -1,11 +1,14 @@
 import { useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
-import { useAccommodationReservations } from '../../api/host.ts'
+import { useQueryClient } from '@tanstack/react-query'
+import { BLOCKS_KEY, BLOCK_REASON_MAX, blockGuest, unblockGuest, useAllMyBlocks } from '../../api/blocks.ts'
+import { useAccommodationReservations, type HostReservation } from '../../api/host.ts'
 import { useReservation } from '../../api/reservations.ts'
 import { ApiError } from '../../api/types.ts'
 import { Alert } from '../../components/Alert.tsx'
 import { Badge } from '../../components/Badge.tsx'
 import { Button } from '../../components/Button.tsx'
+import { Input } from '../../components/Input.tsx'
 import { Modal } from '../../components/Modal.tsx'
 import { Pagination } from '../../components/Pagination.tsx'
 import { Segmented } from '../../components/Segmented.tsx'
@@ -19,6 +22,7 @@ import {
   formatWon,
   type ReservationStatus,
 } from '../../lib/labels.ts'
+import code from '../../components/ErrorCode.module.css'
 import common from './Host.module.css'
 import { AccommodationPicker, HostProblem } from './hostCommon.tsx'
 import { useOwnedAccommodation } from './useOwnedAccommodation.ts'
@@ -46,7 +50,9 @@ export function HostReservationsPage() {
   const page = Math.max(0, Number(params.get('page')) || 0)
   const owned = useOwnedAccommodation(id)
   const { data, error, isPending } = useAccommodationReservations(id, tab === 'ALL' ? undefined : tab, roomId, page, PAGE_SIZE)
-  const [opened, setOpened] = useState<number | null>(null)
+  const { data: blocks } = useAllMyBlocks()
+  const blockedIds = new Set(blocks?.content.map((b) => b.guestId))
+  const [opened, setOpened] = useState<HostReservation | null>(null)
 
   function move(nextTab: Tab, nextRoom: number | undefined, nextPage: number) {
     const next = new URLSearchParams()
@@ -117,7 +123,14 @@ export function HostReservationsPage() {
                     <span role="cell" className={styles.room}>
                       {r.room.name}
                     </span>
-                    <span role="cell">{r.guest.name}</span>
+                    <span role="cell" className={styles.guest}>
+                      {r.guest.name}
+                      {blockedIds.has(r.guest.userId) && (
+                        <Badge tone="dark" size="sm">
+                          차단됨
+                        </Badge>
+                      )}
+                    </span>
                     <span role="cell">
                       {formatStay(r.checkInDate, r.checkOutDate)} · {nightsBetween(r.checkInDate, r.checkOutDate)}박
                     </span>
@@ -130,7 +143,7 @@ export function HostReservationsPage() {
                         variant="soft"
                         size="sm"
                         style={{ padding: '0 14px', fontSize: 13 }}
-                        onClick={() => setOpened(r.reservationId)}
+                        onClick={() => setOpened(r)}
                       >
                         상세
                       </Button>
@@ -152,15 +165,57 @@ export function HostReservationsPage() {
         </>
       )}
 
-      {opened !== null && <ReservationModal key={opened} reservationId={opened} onClose={() => setOpened(null)} />}
+      {opened !== null && (
+        <ReservationModal
+          key={opened.reservationId}
+          reservation={opened}
+          blocked={blockedIds.has(opened.guest.userId)}
+          onClose={() => setOpened(null)}
+        />
+      )}
     </main>
   )
 }
 
-// 예약 한 건의 상세(9.3)를 보여 주는 모달
-function ReservationModal({ reservationId, onClose }: { reservationId: number; onClose: () => void }) {
+interface ReservationModalProps {
+  reservation: HostReservation
+  blocked: boolean
+  onClose: () => void
+}
+
+// 예약 한 건의 상세(9.3)를 보여 주고 예약자를 차단·해제하는 모달
+function ReservationModal({ reservation, blocked, onClose }: ReservationModalProps) {
+  const { reservationId, guest } = reservation
+  const queryClient = useQueryClient()
   const { data, error } = useReservation(reservationId)
   const payment = data?.payment
+  const [blocking, setBlocking] = useState(false)
+  const [reason, setReason] = useState('')
+  const [pending, setPending] = useState(false)
+  const [blockError, setBlockError] = useState<string | null>(null)
+
+  async function change(action: 'block' | 'unblock') {
+    setPending(true)
+    setBlockError(null)
+    try {
+      if (action === 'block') await blockGuest(guest.userId, reason)
+      else await unblockGuest(guest.userId)
+      setBlocking(false)
+      setReason('')
+      void queryClient.invalidateQueries({ queryKey: BLOCKS_KEY })
+    } catch (e) {
+      if (e instanceof ApiError && (e.code === 'GUEST_ALREADY_BLOCKED' || e.code === 'BLOCK_NOT_FOUND')) {
+        setBlocking(false)
+        void queryClient.invalidateQueries({ queryKey: BLOCKS_KEY })
+      } else if (e instanceof ApiError && e.code === 'BLOCK_NOT_ALLOWED') {
+        setBlockError(`차단할 수 없는 회원이에요. 탈퇴했거나 게스트 계정이 아니에요. (${e.status} ${e.code})`)
+      } else if (e instanceof ApiError) {
+        setBlockError(`${e.errors[0]?.reason ?? e.message} (${e.status} ${e.code})`)
+      } else setBlockError(action === 'block' ? '차단하지 못했어요.' : '차단을 해제하지 못했어요.')
+    } finally {
+      setPending(false)
+    }
+  }
 
   return (
     <Modal open onClose={onClose} title={`예약 ${reservationId}`} width={480} gap={16}>
@@ -186,7 +241,12 @@ function ReservationModal({ reservationId, onClose }: { reservationId: number; o
           <div>
             <dt>예약자</dt>
             <dd>
-              {data.guest.name} · {data.guestCount}명
+              {data.guest.name} · {data.guestCount}명{' '}
+              {blocked && (
+                <Badge tone="dark" size="sm">
+                  차단됨
+                </Badge>
+              )}
             </dd>
           </div>
           <div>
@@ -227,9 +287,52 @@ function ReservationModal({ reservationId, onClose }: { reservationId: number; o
           )}
         </dl>
       )}
-      <Button variant="outline" size="lg" onClick={onClose}>
-        닫기
-      </Button>
+      {blockError && <Alert>{blockError}</Alert>}
+      {blocking ? (
+        <form
+          className={styles.blockForm}
+          onSubmit={(e) => {
+            e.preventDefault()
+            void change('block')
+          }}
+        >
+          <Input
+            label="차단 사유 (선택)"
+            hint={`호스트만 보는 메모예요. ${reason.length}/${BLOCK_REASON_MAX}`}
+            maxLength={BLOCK_REASON_MAX}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            autoFocus
+          />
+          <p className={styles.blockGuide}>
+            {guest.name} 님은 내 숙소를 새로 예약할 수 없게 돼요. 이미 잡힌 예약은 그대로 유지돼요.
+          </p>
+          <code className={code.code}>POST /api/host/blocks</code>
+          <div className={styles.modalActions}>
+            <Button variant="outline" size="lg" disabled={pending} onClick={() => setBlocking(false)}>
+              취소
+            </Button>
+            <Button type="submit" variant="black" size="lg" disabled={pending}>
+              차단
+            </Button>
+          </div>
+        </form>
+      ) : (
+        <div className={styles.modalActions}>
+          {blocked ? (
+            <Button variant="soft" size="lg" disabled={pending} onClick={() => change('unblock')}>
+              차단 해제
+            </Button>
+          ) : (
+            <Button variant="soft" size="lg" onClick={() => setBlocking(true)}>
+              이 게스트 차단
+            </Button>
+          )}
+          <Button variant="outline" size="lg" onClick={onClose}>
+            닫기
+          </Button>
+        </div>
+      )}
     </Modal>
   )
 }

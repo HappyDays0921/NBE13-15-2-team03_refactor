@@ -31,6 +31,7 @@ export function HostSidebar() {
       label: '예약 현황',
       current: pathname.endsWith('/reservations'),
     },
+    { to: '/host/blocks', label: '차단 관리', current: pathname === '/host/blocks' },
   ]
 
   return (

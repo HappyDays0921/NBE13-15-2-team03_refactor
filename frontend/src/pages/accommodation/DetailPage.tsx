@@ -33,6 +33,7 @@ const REJECTED: Record<string, { title: string; body: string }> = {
   RESERVATION_DATE_CONFLICT: { title: '이미 예약된 날짜예요', body: '달력에서 비어 있는 날짜를 골라 주세요.' },
   ROOM_NOT_AVAILABLE: { title: '지금은 예약할 수 없는 객실이에요', body: '판매가 중지된 객실이에요. 다른 객실을 골라 주세요.' },
   ROOM_NOT_FOUND: { title: '객실을 찾을 수 없어요', body: '삭제된 객실이에요. 다른 객실을 골라 주세요.' },
+  BLOCKED_BY_HOST: { title: '현재 이 숙소는 예약할 수 없어요', body: '다른 숙소를 찾아봐 주세요.' },
   FORBIDDEN: { title: '게스트 계정만 예약할 수 있어요', body: '호스트 계정으로는 예약할 수 없어요. 게스트 계정으로 로그인해 주세요.' },
 }
 
