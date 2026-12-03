@@ -1,8 +1,8 @@
 package com.kdt.reservation.feature.dto;
 
-import com.kdt.reservation.common.Feature;
-import com.kdt.reservation.common.FeatureCategory;
-import com.kdt.reservation.common.FeatureTarget;
+import com.kdt.reservation.feature.Feature;
+import com.kdt.reservation.feature.FeatureCategory;
+import com.kdt.reservation.feature.FeatureTarget;
 
 // 편의시설 목록 조회 응답의 항목 하나 (명세 6.4)
 public record FeatureResponse(

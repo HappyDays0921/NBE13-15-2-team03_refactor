@@ -68,7 +68,7 @@ CREATE TABLE accommodation_feature (
     PRIMARY KEY (accommodation_id, feature_id),
     CONSTRAINT fk_accommodation_feature_accommodation FOREIGN KEY (accommodation_id) REFERENCES accommodation (id),
     CONSTRAINT fk_accommodation_feature_feature FOREIGN KEY (feature_id) REFERENCES feature (id),
-    INDEX idx_accommodation_feature (feature_id, accommodation_id)
+    INDEX idx_feature_accommodation (feature_id, accommodation_id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
 CREATE TABLE room (
@@ -102,7 +102,8 @@ CREATE TABLE room_feature (
     feature_id BIGINT NOT NULL COMMENT 'target이 ROOM인 feature만 허용 (애플리케이션에서 검증)',
     PRIMARY KEY (room_id, feature_id),
     CONSTRAINT fk_room_feature_room FOREIGN KEY (room_id) REFERENCES room (id),
-    CONSTRAINT fk_room_feature_feature FOREIGN KEY (feature_id) REFERENCES feature (id)
+    CONSTRAINT fk_room_feature_feature FOREIGN KEY (feature_id) REFERENCES feature (id),
+    INDEX idx_feature_room (feature_id, room_id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
 CREATE TABLE reservation (
@@ -185,6 +186,17 @@ CREATE TABLE point_history (
     CONSTRAINT fk_point_history_user FOREIGN KEY (user_id) REFERENCES users (id),
     CONSTRAINT fk_point_history_reservation FOREIGN KEY (reservation_id) REFERENCES reservation (id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
+
+CREATE TABLE IF NOT EXISTS host_block (
+    id         BIGINT AUTO_INCREMENT PRIMARY KEY,
+    host_id    BIGINT       NOT NULL,
+    guest_id   BIGINT       NOT NULL,
+    reason     VARCHAR(255) NULL,
+    created_at DATETIME(6)  NOT NULL,
+    CONSTRAINT fk_host_block_host  FOREIGN KEY (host_id)  REFERENCES users (id),
+    CONSTRAINT fk_host_block_guest FOREIGN KEY (guest_id) REFERENCES users (id),
+    CONSTRAINT uk_host_block UNIQUE (host_id, guest_id)
+    );
 
 -- 편의시설 기준 데이터. 모든 환경에 필요한 값이라 더미 데이터가 아니라 스키마와 함께 넣는다.
 INSERT INTO feature (id, code, name, category, target) VALUES

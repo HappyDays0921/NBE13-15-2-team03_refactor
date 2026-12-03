@@ -40,6 +40,14 @@ public enum ErrorCode {
     RESERVATION_DATE_CONFLICT(HttpStatus.CONFLICT, "해당 날짜에 이미 예약이 있습니다."),
     RESERVATION_ALREADY_CANCELLED(HttpStatus.CONFLICT, "이미 취소된 예약입니다."),
     CANCEL_PERIOD_EXPIRED(HttpStatus.CONFLICT, "취소 가능 기간이 지났습니다."),
+    BLOCKED_BY_HOST(HttpStatus.FORBIDDEN, "현재 이 숙소는 예약할 수 없습니다."),
+    BLOCK_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "차단할 수 없는 회원입니다."),
+    GUEST_ALREADY_BLOCKED(HttpStatus.CONFLICT, "이미 차단한 회원입니다."),
+    BLOCK_NOT_FOUND(HttpStatus.NOT_FOUND, "차단 내역을 찾을 수 없습니다."),
+    CHAT_ROOM_NOT_FOUND(HttpStatus.NOT_FOUND, "대화방을 찾을 수 없습니다."),
+    CHAT_ROOM_ACCESS_DENIED(HttpStatus.FORBIDDEN, "대화방에 접근할 권한이 없습니다."),
+    CHAT_NOT_ALLOWED(HttpStatus.FORBIDDEN, "현재 이 숙소에 문의할 수 없습니다."),
+    CHAT_ROOM_CLOSED(HttpStatus.CONFLICT, "메시지를 보낼 수 없는 대화방입니다."),
 
     INVALID_POINT_AMOUNT(HttpStatus.BAD_REQUEST, "사용 포인트가 올바르지 않습니다."),
     RESERVATION_NOT_PAYABLE(HttpStatus.CONFLICT, "결제할 수 없는 예약입니다."),
@@ -54,7 +62,9 @@ public enum ErrorCode {
 
     INVALID_FILE_TYPE(HttpStatus.BAD_REQUEST, "허용되지 않은 파일 형식입니다."),
     FILE_TOO_LARGE(HttpStatus.CONTENT_TOO_LARGE, "파일 크기는 5MB를 넘을 수 없습니다."),
-    IMAGE_UPLOAD_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "이미지 업로드 중 오류가 발생했습니다.");
+    IMAGE_UPLOAD_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "이미지 업로드 중 오류가 발생했습니다."),
+
+    DELAYED_JOB_HANDLER_NOT_FOUND(HttpStatus.INTERNAL_SERVER_ERROR,"지연 작업 핸들러를 찾을 수 없습니다");
 
     private final HttpStatus status;
     private final String message;
