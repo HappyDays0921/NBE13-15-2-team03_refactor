@@ -1,11 +1,13 @@
 package com.kdt.reservation.common.delayedjob;
 
+import com.kdt.reservation.common.exception.BusinessException;
+import com.kdt.reservation.common.exception.ErrorCode;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.data.redis.core.StringRedisTemplate;
-
 import org.springframework.data.redis.core.ZSetOperations;
 import org.springframework.scheduling.TaskScheduler;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -41,6 +43,7 @@ public class DelayedJobWorker {
     //현재 맞춰둔 알람 시각(알람이 없으면 null)
     private Instant scheduledAt;
     //재시도 간격
+    //임의로 30초 설정하였습니다
     private final Duration retryDelay = Duration.ofSeconds(30);
 
     //시작할때 resetTimer를 한번 호출시켜 가장 우선순위 시각을 구하는 코드
@@ -48,7 +51,7 @@ public class DelayedJobWorker {
     public void start(){
         resetTimer();
     }
-    //혹시 모르는 상황에따라1분마다 resetTimer()를 작동시키는 방어코드
+    //retryDelay가 있지만 혹시 모르는 상황에따라1분마다 resetTimer()를 작동시키는 방어코드
     @Scheduled(fixedDelay = 60_000)
     public void periodCheck(){
         resetTimer();
@@ -94,7 +97,8 @@ public class DelayedJobWorker {
         }
     }
 
-    private void processDueJobs(){
+    //테스트를 위해 private 접근 제어자 삭제
+    void processDueJobs(){
         long nowMillis = Instant.now(this.clock).toEpochMilli();
         for(JobType type:JobType.values()){
             String key = makeKey(type);
@@ -109,23 +113,12 @@ public class DelayedJobWorker {
                 continue;
             //핸들러 호출 / 성공시 제거/실패시 재등록
             for(String id: dueIds){
-                DelayedJobHandler handler = null;
-
-                for(DelayedJobHandler h:handlers){
-                    if(h.type() == type){
-                        handler = h;
-                        break;
-                    }
-                    if(handler ==null)
-                        log.warn("핸들러 없음 type={} id={}",type,id);
-                }
-
-                try {
+                try{
+                    DelayedJobHandler handler = findHandler(type);
                     handler.handle(Long.valueOf(id));
                     redisTemplate.opsForZSet().remove(key,id);
                 }//실패시 재등록
                 catch (Exception e){
-                    log.error("작업 실패 = type={} id={}",type,id,e);
                     rescheduleLater(key,id);
                 }
 
@@ -164,6 +157,13 @@ public class DelayedJobWorker {
     }
 
 
+    private DelayedJobHandler findHandler(JobType type){
+        for(DelayedJobHandler h:handlers){
+            if(h.type() == type)
+                return h;
+        }
+        throw new BusinessException(ErrorCode.DELAYED_JOB_HANDLER_NOT_FOUND);
+    }
 
     //JobType(ENUM)에 맞춰서 키를 생성합니다
     private String makeKey(JobType type){
@@ -174,4 +174,5 @@ public class DelayedJobWorker {
         Long retryAt = Instant.now(this.clock).plus(retryDelay).toEpochMilli();
         redisTemplate.opsForZSet().add(key,id,retryAt);
     }
+
 }
