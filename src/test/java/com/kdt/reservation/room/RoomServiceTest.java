@@ -2,12 +2,12 @@ package com.kdt.reservation.room;
 
 import com.kdt.reservation.accommodation.Accommodation;
 import com.kdt.reservation.accommodation.AccommodationRepository;
-import com.kdt.reservation.common.Feature;
-import com.kdt.reservation.common.FeatureCategory;
-import com.kdt.reservation.common.FeatureTarget;
 import com.kdt.reservation.common.exception.BusinessException;
 import com.kdt.reservation.common.exception.ErrorCode;
+import com.kdt.reservation.feature.Feature;
+import com.kdt.reservation.feature.FeatureCategory;
 import com.kdt.reservation.feature.FeatureRepository;
+import com.kdt.reservation.feature.FeatureTarget;
 import com.kdt.reservation.reservation.Status;
 import com.kdt.reservation.room.dto.RoomCreateRequest;
 import com.kdt.reservation.room.dto.RoomCreateResponse;

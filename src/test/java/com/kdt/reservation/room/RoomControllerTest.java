@@ -1,10 +1,10 @@
 package com.kdt.reservation.room;
 
 import com.kdt.reservation.accommodation.dto.AccommodationDetailResponse.FeatureInfo;
-import com.kdt.reservation.common.FeatureCategory;
 import com.kdt.reservation.common.exception.BusinessException;
 import com.kdt.reservation.common.exception.ErrorCode;
 import com.kdt.reservation.config.JacksonConfig;
+import com.kdt.reservation.feature.FeatureCategory;
 import com.kdt.reservation.room.dto.RoomCreateRequest;
 import com.kdt.reservation.room.dto.RoomCreateResponse;
 import com.kdt.reservation.room.dto.RoomUpdateRequest;
