@@ -68,7 +68,7 @@ CREATE TABLE accommodation_feature (
     PRIMARY KEY (accommodation_id, feature_id),
     CONSTRAINT fk_accommodation_feature_accommodation FOREIGN KEY (accommodation_id) REFERENCES accommodation (id),
     CONSTRAINT fk_accommodation_feature_feature FOREIGN KEY (feature_id) REFERENCES feature (id),
-    INDEX idx_accommodation_feature (feature_id, accommodation_id)
+    INDEX idx_feature_accommodation (feature_id, accommodation_id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
 CREATE TABLE room (
@@ -102,7 +102,8 @@ CREATE TABLE room_feature (
     feature_id BIGINT NOT NULL COMMENT 'target이 ROOM인 feature만 허용 (애플리케이션에서 검증)',
     PRIMARY KEY (room_id, feature_id),
     CONSTRAINT fk_room_feature_room FOREIGN KEY (room_id) REFERENCES room (id),
-    CONSTRAINT fk_room_feature_feature FOREIGN KEY (feature_id) REFERENCES feature (id)
+    CONSTRAINT fk_room_feature_feature FOREIGN KEY (feature_id) REFERENCES feature (id),
+    INDEX idx_feature_room (feature_id, room_id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
 CREATE TABLE reservation (

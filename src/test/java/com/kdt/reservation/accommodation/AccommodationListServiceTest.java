@@ -2,8 +2,8 @@ package com.kdt.reservation.accommodation;
 
 import com.kdt.reservation.accommodation.dto.AccommodationSearchCondition;
 import com.kdt.reservation.accommodation.dto.AccommodationSummaryResponse;
-import com.kdt.reservation.common.Feature;
-import com.kdt.reservation.common.FeatureTarget;
+import com.kdt.reservation.feature.Feature;
+import com.kdt.reservation.feature.FeatureTarget;
 import com.kdt.reservation.common.exception.BusinessException;
 import com.kdt.reservation.common.exception.ErrorCode;
 import com.kdt.reservation.feature.FeatureRepository;

@@ -6,7 +6,7 @@ import com.kdt.reservation.accommodation.dto.AccommodationDetailResponse.Feature
 import com.kdt.reservation.accommodation.dto.AccommodationUpdateRequest;
 import com.kdt.reservation.accommodation.dto.AccommodationUpdateResponse;
 import com.kdt.reservation.accommodation.dto.MyAccommodationResponse;
-import com.kdt.reservation.common.FeatureCategory;
+import com.kdt.reservation.feature.FeatureCategory;
 import com.kdt.reservation.common.exception.BusinessException;
 import com.kdt.reservation.common.exception.ErrorCode;
 import com.kdt.reservation.config.JacksonConfig;

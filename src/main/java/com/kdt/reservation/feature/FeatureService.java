@@ -1,7 +1,5 @@
 package com.kdt.reservation.feature;
 
-import com.kdt.reservation.common.Feature;
-import com.kdt.reservation.common.FeatureTarget;
 import com.kdt.reservation.feature.dto.FeatureResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;

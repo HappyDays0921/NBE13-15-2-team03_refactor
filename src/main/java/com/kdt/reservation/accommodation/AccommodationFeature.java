@@ -1,6 +1,6 @@
 package com.kdt.reservation.accommodation;
 
-import com.kdt.reservation.common.Feature;
+import com.kdt.reservation.feature.Feature;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
