@@ -72,4 +72,19 @@ public class ChatRoom {
     public boolean isHost(Long userId) {
         return host.getId().equals(userId);
     }
+
+    // 나(userId) 기준 상대방
+    public Users counterpartOf(Long userId) {
+        return isGuest(userId) ? host : guest;
+    }
+
+    // 나(userId)가 마지막으로 읽은 메시지 id
+    public Long lastReadIdOf(Long userId) {
+        return isGuest(userId) ? guest_last_read_id : host_last_read_id;
+    }
+
+    // 상대방이 마지막으로 읽은 메시지 id
+    public Long counterpartLastReadIdOf(Long userId) {
+        return isGuest(userId) ? host_last_read_id : guest_last_read_id;
+    }
 }

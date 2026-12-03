@@ -30,7 +30,6 @@ public interface ChatMessageRepository extends JpaRepository<ChatMessage, Long> 
     // ---- 안 읽은 수: 방 여러 개를 쿼리 한 번으로 (N+1 방지) ----
     // 각 줄 = [방 id, 안 읽은 수]. 안 읽은 게 0 인 방은 결과에 없다
     // 조건: 상대가 보낸 메시지 + 내 읽음 위치보다 뒤
-    //   내가 게스트면 guest_last_read_id, 호스트면 host_last_read_id 와 비교 → case 로 고른다
     @Query("""
             select m.room.id, count(m)
             from ChatMessage m join m.room r
