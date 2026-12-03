@@ -93,3 +93,34 @@
   margin: 0;
   font-weight: 500;
 }
+
+.guest {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.modalActions {
+  display: flex;
+  gap: 8px;
+}
+
+.modalActions > * {
+  flex: 1;
+}
+
+.blockForm {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.blockForm code {
+  align-self: flex-start;
+}
+
+.blockGuide {
+  margin: 0;
+  font-size: 14px;
+  color: var(--sub);
+}

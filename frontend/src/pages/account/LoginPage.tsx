@@ -1,12 +1,14 @@
 import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation } from 'react-router-dom'
+import { API_BASE } from '../../api/client.ts'
 import { ApiError } from '../../api/types.ts'
 import { useAuth } from '../../auth/authStore.ts'
-import { homeOf, signIn } from '../../auth/session.ts'
+import { homeOf, rememberReturnTo, signIn } from '../../auth/session.ts'
 import { Alert } from '../../components/Alert.tsx'
 import { Badge } from '../../components/Badge.tsx'
 import { Button } from '../../components/Button.tsx'
 import { Input } from '../../components/Input.tsx'
+import { DEV_TOOLS } from '../../dev/devTools.ts'
 import { ROLE_BADGE, type Role } from '../../lib/labels.ts'
 import styles from './LoginPage.module.css'
 
@@ -21,18 +23,18 @@ const SEEDS: { role: Role; loginId: string; who: string }[] = [
 
 function messageOf(e: unknown): string {
   if (e instanceof ApiError && e.code === 'LOGIN_FAILED') return '아이디 또는 비밀번호가 올바르지 않아요.'
+  if (e instanceof ApiError && e.code === 'LOGIN_LOCKED') return '로그인을 여러 번 실패해 잠겼어요. 10분 뒤에 다시 시도해 주세요.'
   if (e instanceof ApiError) return e.message
   return '로그인하지 못했어요.'
 }
 
-// 로그인 화면. 개발 모드에서는 시드 계정 빠른 로그인을 함께 보여 준다
+// 로그인 화면. 개발 도구가 켜져 있으면 시드 계정 빠른 로그인을 함께 보여 준다
 export function LoginPage() {
   const location = useLocation()
   const { user } = useAuth()
   const [loginId, setLoginId] = useState<string>(location.state?.loginId ?? '')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
-  const [socialNotice, setSocialNotice] = useState(false)
   const [pending, setPending] = useState(false)
 
   if (user) return <Navigate to={location.state?.from ?? homeOf(user.role)} replace />
@@ -50,6 +52,11 @@ export function LoginPage() {
       setError(messageOf(e))
       setPending(false)
     }
+  }
+
+  function startSocial(provider: 'kakao' | 'google') {
+    rememberReturnTo(location.state?.from)
+    window.location.assign(`${API_BASE}/oauth2/authorization/${provider}`)
   }
 
   function onSubmit(e: FormEvent) {
@@ -87,24 +94,19 @@ export function LoginPage() {
           <span />
         </div>
         <div className={styles.social}>
-          <Button variant="outline" size="lg" onClick={() => setSocialNotice(true)}>
+          <Button variant="outline" size="lg" onClick={() => startSocial('kakao')}>
             카카오로 계속하기
           </Button>
-          <Button variant="outline" size="lg" onClick={() => setSocialNotice(true)}>
+          <Button variant="outline" size="lg" onClick={() => startSocial('google')}>
             구글로 계속하기
           </Button>
-          {socialNotice && (
-            <p role="status" className={styles.notice}>
-              소셜 로그인은 준비 중이에요.
-            </p>
-          )}
         </div>
         <p className={styles.switch}>
           아직 계정이 없나요? <Link to="/signup">회원가입</Link>
         </p>
       </section>
 
-      {import.meta.env.DEV && (
+      {DEV_TOOLS && (
         <section aria-labelledby="seed-title" className={styles.seed}>
           <div className={styles.seedHead}>
             <span className={styles.dev}>DEV</span>

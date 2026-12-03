@@ -62,7 +62,9 @@ public enum ErrorCode {
 
     INVALID_FILE_TYPE(HttpStatus.BAD_REQUEST, "허용되지 않은 파일 형식입니다."),
     FILE_TOO_LARGE(HttpStatus.CONTENT_TOO_LARGE, "파일 크기는 5MB를 넘을 수 없습니다."),
-    IMAGE_UPLOAD_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "이미지 업로드 중 오류가 발생했습니다.");
+    IMAGE_UPLOAD_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "이미지 업로드 중 오류가 발생했습니다."),
+
+    DELAYED_JOB_HANDLER_NOT_FOUND(HttpStatus.INTERNAL_SERVER_ERROR,"지연 작업 핸들러를 찾을 수 없습니다");
 
     private final HttpStatus status;
     private final String message;

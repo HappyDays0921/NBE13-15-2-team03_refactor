@@ -1,5 +1,6 @@
 import { authStore } from '../auth/authStore.ts'
 import { recordCall } from '../dev/apiLog.ts'
+import { DEV_TOOLS } from '../dev/devTools.ts'
 import { ApiError, type ApiErrorBody, type ApiSuccess, type TokenData } from './types.ts'
 
 type QueryValue = string | number | boolean | null | undefined
@@ -10,6 +11,9 @@ export interface RequestOptions {
   body?: unknown
   signal?: AbortSignal
 }
+
+// 백엔드 주소. 프론트와 출처가 달라 직접 호출한다
+export const API_BASE: string = import.meta.env.VITE_API_BASE || 'http://localhost:8080'
 
 const AUTH_PATH = '/api/auth/'
 const REISSUE_PATH = '/api/auth/reissue'
@@ -43,18 +47,18 @@ async function send(method: string, path: string, options: RequestOptions): Prom
   const url = buildUrl(path, options.query)
   const startedAt = performance.now()
   try {
-    const res = await fetch(url, {
+    const res = await fetch(API_BASE + url, {
       method,
       headers,
       body,
       credentials: 'include',
       signal: options.signal,
     })
-    if (import.meta.env.DEV) void recordCall(method, url, startedAt, res)
+    if (DEV_TOOLS) void recordCall(method, url, startedAt, res)
     return res
   } catch (e) {
     if (e instanceof DOMException && e.name === 'AbortError') throw e
-    if (import.meta.env.DEV) void recordCall(method, url, startedAt, null)
+    if (DEV_TOOLS) void recordCall(method, url, startedAt, null)
     throw new ApiError(0, 'NETWORK_ERROR', '서버에 연결할 수 없어요.')
   }
 }
