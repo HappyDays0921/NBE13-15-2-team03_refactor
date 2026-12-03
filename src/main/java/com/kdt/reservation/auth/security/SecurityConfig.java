@@ -85,6 +85,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/features").permitAll()
                         // 숙소 등록·수정·삭제, 객실 등록·수정·삭제
                         .requestMatchers("/api/accommodations/**", "/api/rooms/**").hasRole("HOST")
+                        // 문의하기(대화방 열기)는 게스트만. 나머지 채팅 API 는 로그인만 하면 됨 (참여자 확인은 서비스에서)
+                        .requestMatchers(HttpMethod.POST, "/api/chat-rooms").hasRole("GUEST")
 
                         // ===== 예약 (C) =====
                         .requestMatchers(HttpMethod.POST, "/api/reservations").hasRole("GUEST")

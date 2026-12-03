@@ -1,8 +1,8 @@
 # 숙소 예약 서비스 API 명세
 
-- 작성일: 2026-11-23 (최종 수정 2026-12-03, 소셜 로그인 콜백 리다이렉트·CORS·쿠키 설정 반영)
+- 작성일: 2026-11-23 (최종 수정 2026-12-03, 소셜 로그인 콜백 리다이렉트·CORS·쿠키 설정, 호스트 차단·숙소 문의 채팅 반영)
 - 기준 문서: `docs/erd.md`, `db/01_schema.sql` (테이블 15개: USERS, SOCIAL_USER, ACCOMMODATION, ACCOMMODATION_IMAGE, ROOM, ROOM_IMAGE, FEATURE, ACCOMMODATION_FEATURE, ROOM_FEATURE, RESERVATION, PAYMENT, POINT, POINT_HISTORY, REVIEW, REVIEW_IMAGE)
-- 범위: 엔드포인트 36개 (JSON API 34개, Spring Security가 처리하는 소셜 로그인 경로 2개)
+- 범위: 엔드포인트 45개 (JSON API 43개, Spring Security가 처리하는 소셜 로그인 경로 2개)
 - 명세 작성: 김진형
 - 담당 표기: A 임재상(인증·회원·소셜 로그인·보안 설정), B 김진형(숙소·객실), C 천승혁(예약·결제·예약 일정 조회), D 최건(포인트·리뷰·이미지 업로드·공통 모듈)
 
@@ -51,6 +51,7 @@
 | 30 | 로그인 실패 제한 | 같은 `loginId` 로 10분 안에 5번 실패하면 10분 동안 잠근다. 잠긴 동안은 비밀번호를 확인하지 않고 429 `LOGIN_LOCKED`. 없는 아이디도 똑같이 센다(아이디 존재 여부가 드러나지 않게). 성공하면 실패 횟수를 초기화한다. Redis 에 저장(key `reservation:login-fail:{loginId}`, `reservation:login-lock:{loginId}`, TTL 10분) | 3.2 | A |
 | 31 | 호스트 차단 | 호스트가 자기 숙소에 예약한 적 있는 게스트를 차단한다(`host_block` 테이블). 차단되면 그 호스트 숙소의 새 예약만 403 `BLOCKED_BY_HOST`("현재 이 숙소는 예약할 수 없습니다.")로 막고, 숙소는 그대로 보인다(비로그인 조회와 일관되게). 기존 예약은 유지. 해제하면 행을 삭제 | 9.1, 13     | A |
 | 32 | 프론트 연동 설정 | 프론트는 백엔드 주소를 직접 호출한다. 프론트 주소는 `http://localhost:5173`(로컬)과 `https://fe.be15-algo-study.xyz`(배포 테스트) 두 개다. **CORS**: 이 두 출처만 허용하고(`kdt.cors.allowed-origins`) 쿠키 전송을 허용한다. 허용 메서드는 GET, POST, PUT, PATCH, DELETE, OPTIONS, 허용 헤더는 `Authorization`, `Content-Type`. **소셜 로그인 후 돌아갈 주소**: `kdt.frontend.url`(환경변수 `FRONTEND_URL`, 기본 `http://localhost:5173`). **Refresh 쿠키**: `kdt.jwt.cookie-same-site`(`COOKIE_SAME_SITE`, 기본 `Lax`), `kdt.jwt.cookie-secure`(`COOKIE_SECURE`, 기본 `false`). 배포 프론트는 로컬 백엔드와 다른 사이트라서 `Lax`로는 재발급 요청에 쿠키가 실리지 않는다. 이때는 `FRONTEND_URL`을 배포 주소로, `COOKIE_SAME_SITE=None`, `COOKIE_SECURE=true`로 함께 바꾼다. `None`인데 `Secure`가 꺼져 있거나 값이 `Strict`·`Lax`·`None`이 아니면 서버가 시작되지 않는다 | 1, 3.2~3.4, 4.2 | A, D |
+| 33 | 숙소 문의 채팅 | 숙소 1개와 게스트 1명당 대화방 1개(`chat_room`, UNIQUE). 대화는 게스트만 시작하고, 호스트는 답장한다. 메시지 목록은 커서 방식(`before` 위로 스크롤, `after` 새 메시지)이고, 읽음은 방에 "마지막으로 읽은 메시지 id"만 저장한다. 호스트에게 차단된 게스트는 문의·메시지 불가(403 `CHAT_NOT_ALLOWED`). 숙소 삭제·상대 탈퇴 후에는 읽기만 가능(409 `CHAT_ROOM_CLOSED`). 메시지는 1~500자, 수정·삭제 없음. 실시간 알림(WebSocket)은 이후 추가 | 14 | A |
 ## 1. 공통
 
 - Base URL: `/api` (소셜 로그인 경로 2개는 예외)
@@ -170,6 +171,10 @@
 | 호스트 차단 | 403 | `BLOCKED_BY_HOST` | 숙소 주인이 차단한 게스트의 예약. 메시지는 차단 사실을 드러내지 않는다 |
 | 호스트 차단 | 404 | `BLOCK_NOT_FOUND` | 해제하려는 차단이 없음 |
 | 호스트 차단 | 409 | `GUEST_ALREADY_BLOCKED` | 이미 차단한 게스트 |
+| 채팅 | 403 | `CHAT_ROOM_ACCESS_DENIED` | 대화방의 게스트도 호스트도 아님 |
+| 채팅 | 403 | `CHAT_NOT_ALLOWED` | 숙소 주인이 차단한 게스트의 문의·메시지. 메시지는 차단 사실을 드러내지 않는다 |
+| 채팅 | 404 | `CHAT_ROOM_NOT_FOUND` | 대화방이 없음 |
+| 채팅 | 409 | `CHAT_ROOM_CLOSED` | 숙소가 삭제됐거나 상대가 탈퇴해 메시지를 보낼 수 없음 |
 | 결제 | 400 | `INVALID_POINT_AMOUNT` | 사용 포인트가 음수이거나 결제 금액보다 큼 |
 | 결제 | 409 | `RESERVATION_NOT_PAYABLE` | 예약이 PENDING이 아님 (이미 결제, 취소, 만료) |
 | 결제 | 409 | `INSUFFICIENT_POINT` | 보유 포인트 부족 |
@@ -242,6 +247,15 @@
 | 12.4 | PATCH | `/api/reviews/{id}` | 리뷰 수정 | 본인 | D |
 | 12.5 | DELETE | `/api/reviews/{id}` | 리뷰 삭제 | 본인 | D |
 | 12.6 | POST | `/api/images` | 이미지 업로드 (숙소·객실·리뷰 공용) | 로그인 | D |
+| 13.1 | POST | `/api/host/blocks` | 게스트 차단 | HOST | A |
+| 13.2 | DELETE | `/api/host/blocks/{guestId}` | 차단 해제 | HOST | A |
+| 13.3 | GET | `/api/host/blocks` | 내 차단 목록 | HOST | A |
+| 14.1 | POST | `/api/chat-rooms` | 문의하기 (대화방 열기) | GUEST | A |
+| 14.2 | GET | `/api/chat-rooms/me` | 내 대화방 목록 | 로그인 | A |
+| 14.3 | GET | `/api/chat-rooms/{roomId}` | 대화방 정보 | 참여자 | A |
+| 14.4 | GET | `/api/chat-rooms/{roomId}/messages` | 메시지 목록 | 참여자 | A |
+| 14.5 | POST | `/api/chat-rooms/{roomId}/messages` | 메시지 보내기 | 참여자 | A |
+| 14.6 | POST | `/api/chat-rooms/{roomId}/read` | 읽음 처리 | 참여자 | A |
 
 `/api/accommodations/me`, `/api/reservations/me`, `/api/reviews/me`는 `/{id}` 경로와 겹친다. `{id}`를 숫자 타입으로 받으면 Spring이 고정 경로 `me`를 먼저 매칭하므로 충돌하지 않는다.
 
@@ -1717,8 +1731,110 @@ soft delete다. 삭제한 리뷰는 목록과 평균 평점 계산에서 빠진�
 
 **에러**: 401 `UNAUTHORIZED`, 403 `FORBIDDEN`
 
+## 14. 숙소 문의 채팅
 
-## 14. 담당자별 확인 요청
+게스트가 숙소 주인(호스트)에게 문의하고 대화한다(0-1의 33번). 숙소 1개와 게스트 1명당 대화방이 1개이고, 대화는 게스트만 시작한다. "참여자"는 그 방의 게스트 또는 호스트다. 참여자가 아니면 403 `CHAT_ROOM_ACCESS_DENIED`.
+
+새 메시지 확인: 지금은 대화방 화면을 보는 동안 14.4를 `after`로 몇 초마다 호출한다. WebSocket 실시간 알림이 추가되면 `after`는 연결이 끊겼다 다시 붙었을 때 놓친 메시지를 받는 용도로만 쓴다.
+
+보내기 가능 여부(`canSend`): 숙소가 삭제되지 않았고, 상대가 탈퇴하지 않았고, (게스트라면) 호스트에게 차단되지 않았을 때 true.
+
+### 14.1 문의하기 (대화방 열기)
+
+`POST /api/chat-rooms` · 권한: GUEST
+
+| 필드 | 타입 | 필수 | 검증 |
+|---|---|---|---|
+| `accommodationId` | long | 필수 | 삭제되지 않은 숙소 |
+
+이 숙소에 내 대화방이 없으면 만들고 **201**, 이미 있으면 그 방을 **200**으로 돌려준다. 같은 요청이 동시에 와도 방은 1개만 생긴다. 메시지가 없는 방은 14.2 목록에 나오지 않는다.
+
+**응답** `data`: `roomId`, `created`(이번에 만들었으면 true)
+
+**에러**: 400 `INVALID_INPUT`, 401 `UNAUTHORIZED`, 403 `FORBIDDEN`(HOST), 403 `CHAT_NOT_ALLOWED`, 404 `ACCOMMODATION_NOT_FOUND`
+
+### 14.2 내 대화방 목록
+
+`GET /api/chat-rooms/me` · 권한: 로그인 · 쿼리 `page`, `size`
+
+게스트는 내가 문의한 방, 호스트는 내 숙소로 온 방. 메시지가 있는 방만, 마지막 메시지 시각 최신순.
+
+**응답 200** `data`: 페이지 응답(1.3), `content[]`
+
+| 필드 | 설명 |
+|---|---|
+| `roomId` | |
+| `accommodation` | `id`, `name` |
+| `counterpart` | 상대방 `userId`, `nickname`. 탈퇴했으면 `nickname`이 `"탈퇴한 회원"` |
+| `lastMessage` | 마지막 메시지 앞 50자 |
+| `lastMessageAt` | 마지막 메시지 시각 |
+| `unreadCount` | 상대가 보낸 메시지 중 내가 안 읽은 수 |
+| `canSend` | 보내기 가능 여부 |
+
+**에러**: 401 `UNAUTHORIZED`
+
+### 14.3 대화방 정보
+
+`GET /api/chat-rooms/{roomId}` · 권한: 참여자
+
+**응답 200** `data`: `roomId`, `accommodation`, `counterpart`, `myLastReadMessageId`, `counterpartLastReadMessageId`, `canSend`
+
+`counterpartLastReadMessageId` 이하인 내 메시지는 상대가 읽은 것이다(읽음 표시에 쓴다). 0이면 아직 아무것도 안 읽음.
+
+**에러**: 401 `UNAUTHORIZED`, 403 `CHAT_ROOM_ACCESS_DENIED`, 404 `CHAT_ROOM_NOT_FOUND`
+
+### 14.4 메시지 목록
+
+`GET /api/chat-rooms/{roomId}/messages` · 권한: 참여자
+
+| 쿼리 | 설명 |
+|---|---|
+| (없음) | 최신 `size`개. 대화방에 처음 들어갈 때 |
+| `before` | 이 메시지 id **보다 이전** `size`개. 위로 스크롤할 때 (화면 맨 위 메시지 id) |
+| `after` | 이 메시지 id **보다 이후** `size`개. 새 메시지 확인 (화면 맨 아래 메시지 id) |
+| `size` | 기본 30, 1~100 |
+
+`before`와 `after`는 함께 보낼 수 없다. 이 API는 읽음 처리를 하지 않는다(14.6).
+
+**응답 200** `data`
+
+| 필드 | 설명 |
+|---|---|
+| `messages[]` | `messageId`, `senderId`, `content`, `createdAt`. 항상 오래된 → 최신 순서 |
+| `hasNext` | `before`·기본: 더 이전 메시지가 있음 / `after`: 더 새 메시지가 있음(한 번 더 호출) |
+
+**에러**: 400 `INVALID_INPUT`(`before`·`after` 함께, `size` 범위 밖), 401 `UNAUTHORIZED`, 403 `CHAT_ROOM_ACCESS_DENIED`, 404 `CHAT_ROOM_NOT_FOUND`
+
+### 14.5 메시지 보내기
+
+`POST /api/chat-rooms/{roomId}/messages` · 권한: 참여자
+
+| 필드 | 타입 | 필수 | 검증 |
+|---|---|---|---|
+| `content` | string | 필수 | 1~500자. 공백만은 안 됨. 앞뒤 공백은 지우고 저장 |
+
+보내면 대화방의 마지막 메시지가 바뀌고, 보낸 사람의 읽음 위치도 이 메시지로 바뀐다.
+
+**응답 201** `data`: `messageId`, `senderId`, `content`, `createdAt`
+
+**에러**: 400 `INVALID_INPUT`, 401 `UNAUTHORIZED`, 403 `CHAT_ROOM_ACCESS_DENIED`, 403 `CHAT_NOT_ALLOWED`(차단된 게스트), 404 `CHAT_ROOM_NOT_FOUND`, 409 `CHAT_ROOM_CLOSED`
+
+### 14.6 읽음 처리
+
+`POST /api/chat-rooms/{roomId}/read` · 권한: 참여자
+
+| 필드 | 타입 | 필수 | 검증 |
+|---|---|---|---|
+| `lastReadMessageId` | long | 필수 | 이 대화방의 메시지 id |
+
+지금 저장된 값보다 클 때만 바꾼다. 작은 값이 오면 아무것도 바꾸지 않고 200(늦게 도착한 요청이 되돌리지 않게).
+
+**응답 200**: `data`는 null.
+
+**에러**: 400 `INVALID_INPUT`(이 방의 메시지가 아님), 401 `UNAUTHORIZED`, 403 `CHAT_ROOM_ACCESS_DENIED`, 404 `CHAT_ROOM_NOT_FOUND`
+
+
+## 15. 담당자별 확인 요청
 
 각 담당자가 자기 절을 읽고 아래 항목을 확정하면, 0절의 가정을 0-1로 옮기고 본문을 고친다. 이미 확정된 항목은 0-1에 있으니 구현 전에 자기 담당 행을 확인한다.
 
