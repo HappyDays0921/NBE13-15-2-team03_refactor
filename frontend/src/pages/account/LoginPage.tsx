@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation } from 'react-router-dom'
+import { API_BASE } from '../../api/client.ts'
 import { ApiError } from '../../api/types.ts'
 import { useAuth } from '../../auth/authStore.ts'
-import { homeOf, signIn } from '../../auth/session.ts'
+import { homeOf, rememberReturnTo, signIn } from '../../auth/session.ts'
 import { Alert } from '../../components/Alert.tsx'
 import { Badge } from '../../components/Badge.tsx'
 import { Button } from '../../components/Button.tsx'
@@ -32,7 +33,6 @@ export function LoginPage() {
   const [loginId, setLoginId] = useState<string>(location.state?.loginId ?? '')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
-  const [socialNotice, setSocialNotice] = useState(false)
   const [pending, setPending] = useState(false)
 
   if (user) return <Navigate to={location.state?.from ?? homeOf(user.role)} replace />
@@ -50,6 +50,11 @@ export function LoginPage() {
       setError(messageOf(e))
       setPending(false)
     }
+  }
+
+  function startSocial(provider: 'kakao' | 'google') {
+    rememberReturnTo(location.state?.from)
+    window.location.assign(`${API_BASE}/oauth2/authorization/${provider}`)
   }
 
   function onSubmit(e: FormEvent) {
@@ -87,17 +92,12 @@ export function LoginPage() {
           <span />
         </div>
         <div className={styles.social}>
-          <Button variant="outline" size="lg" onClick={() => setSocialNotice(true)}>
+          <Button variant="outline" size="lg" onClick={() => startSocial('kakao')}>
             카카오로 계속하기
           </Button>
-          <Button variant="outline" size="lg" onClick={() => setSocialNotice(true)}>
+          <Button variant="outline" size="lg" onClick={() => startSocial('google')}>
             구글로 계속하기
           </Button>
-          {socialNotice && (
-            <p role="status" className={styles.notice}>
-              소셜 로그인은 준비 중이에요.
-            </p>
-          )}
         </div>
         <p className={styles.switch}>
           아직 계정이 없나요? <Link to="/signup">회원가입</Link>

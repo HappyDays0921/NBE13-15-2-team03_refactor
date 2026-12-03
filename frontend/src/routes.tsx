@@ -9,6 +9,7 @@ import { LoginPage } from './pages/account/LoginPage.tsx'
 import { MyReservationsPage } from './pages/reservation/MyReservationsPage.tsx'
 import { ReservationDetailPage } from './pages/reservation/ReservationDetailPage.tsx'
 import { MyPage } from './pages/account/MyPage.tsx'
+import { OAuthCallbackPage } from './pages/account/OAuthCallbackPage.tsx'
 import { SignupPage } from './pages/account/SignupPage.tsx'
 import { ComponentsPage } from './pages/dev/ComponentsPage.tsx'
 import { HostEditPage } from './pages/host/HostEditPage.tsx'
@@ -30,6 +31,7 @@ export const router = createBrowserRouter([
       { path: '/accommodations/:id', element: <DetailPage /> },
       { path: '/login', element: <LoginPage /> },
       { path: '/signup', element: <SignupPage /> },
+      { path: '/oauth/callback', element: <OAuthCallbackPage /> },
       {
         element: <RequireAuth />,
         children: [

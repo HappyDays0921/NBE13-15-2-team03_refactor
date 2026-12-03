@@ -13,12 +13,33 @@ export function toAuthUser(me: Me): AuthUser {
   return { userId: me.userId, loginId: me.loginId, nickname: me.nickname, role: me.role }
 }
 
+const RETURN_TO_KEY = 'returnTo'
+
 let booting: Promise<void> | null = null
 let signedOut = false
 
 // 직접 로그아웃한 뒤인지 알려 준다. 이때는 로그인 뒤 원래 화면으로 되돌리지 않는다
 export function leftBySignOut(): boolean {
   return signedOut
+}
+
+// 소셜 로그인으로 화면을 떠나기 전에 돌아올 주소를 적어 둔다
+export function rememberReturnTo(path: string | undefined) {
+  try {
+    if (path) sessionStorage.setItem(RETURN_TO_KEY, path)
+    else sessionStorage.removeItem(RETURN_TO_KEY)
+  } catch {
+    // 저장소를 못 쓰면 로그인 뒤 기본 화면으로 간다
+  }
+}
+
+// 적어 둔 주소를 읽는다
+export function readReturnTo(): string | null {
+  try {
+    return sessionStorage.getItem(RETURN_TO_KEY)
+  } catch {
+    return null
+  }
 }
 
 // 새로고침 뒤 Refresh 쿠키로 토큰과 사용자 정보를 되살린다
