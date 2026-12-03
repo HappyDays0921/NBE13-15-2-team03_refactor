@@ -1,7 +1,5 @@
 package com.kdt.reservation.feature;
 
-import com.kdt.reservation.common.FeatureCategory;
-import com.kdt.reservation.common.FeatureTarget;
 import com.kdt.reservation.feature.dto.FeatureResponse;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

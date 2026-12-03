@@ -1,4 +1,4 @@
-package com.kdt.reservation.common;
+package com.kdt.reservation.feature;
 
 public enum FeatureCategory {
     AMENITY,

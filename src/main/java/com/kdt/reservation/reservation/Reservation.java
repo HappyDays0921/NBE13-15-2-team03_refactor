@@ -13,7 +13,9 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "reservation")
+@Table(name = "reservation",
+        indexes = @Index(name = "idx_reservation_room_dates",
+                columnList = "room_id, check_in_date, check_out_date"))
 @NoArgsConstructor
 @EntityListeners(AuditingEntityListener.class)
 @Getter
