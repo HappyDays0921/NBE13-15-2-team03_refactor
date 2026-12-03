@@ -1,6 +1,6 @@
 # 숙소 예약 서비스 API 명세
 
-- 작성일: 2026-11-23 (최종 수정 2026-11-26, 확정 ERD와 팀 결정 반영 Refresh 토큰 쿠키 전달 반영)
+- 작성일: 2026-11-23 (최종 수정 2026-12-03, 소셜 로그인 콜백 리다이렉트·CORS·쿠키 설정 반영)
 - 기준 문서: `docs/erd.md`, `db/01_schema.sql` (테이블 15개: USERS, SOCIAL_USER, ACCOMMODATION, ACCOMMODATION_IMAGE, ROOM, ROOM_IMAGE, FEATURE, ACCOMMODATION_FEATURE, ROOM_FEATURE, RESERVATION, PAYMENT, POINT, POINT_HISTORY, REVIEW, REVIEW_IMAGE)
 - 범위: 엔드포인트 36개 (JSON API 34개, Spring Security가 처리하는 소셜 로그인 경로 2개)
 - 명세 작성: 김진형
@@ -12,7 +12,7 @@
 
 | # | 항목 | 이 문서의 가정 | 관련 절 |
 |---|---|---|---|
-| 2 | 토큰 전달과 만료 | Access 토큰은 응답 본문(`accessToken`)으로, Refresh 토큰은 `Set-Cookie` 헤더의 HttpOnly 쿠키로 전달한다. 쿠키 이름 `refreshToken`, `HttpOnly`, `SameSite=Strict`, `Path=/api/auth`, `Max-Age`는 Refresh 수명. `Secure`는 배포(https) 환경에서만 켠다. Access 30분, Refresh 14일 | 3.2~3.4 | A |
+| 2 | 토큰 전달과 만료 | Access 토큰은 응답 본문(`accessToken`)으로, Refresh 토큰은 `Set-Cookie` 헤더의 HttpOnly 쿠키로 전달한다. 쿠키 이름 `refreshToken`, `HttpOnly`, `Path=/api/auth`, `Max-Age`는 Refresh 수명. `SameSite`와 `Secure`는 서버 설정으로 정한다(기본 `SameSite=Lax`, `Secure` 없음). 프론트와 백엔드가 다른 사이트면 `SameSite=None; Secure`로 설정한다(0-1의 32번). Access 30분, Refresh 14일 | 3.2~3.4 | A |
 | 6 | 가입 입력 규칙 | 아이디 영문 소문자·숫자 4~20자, 비밀번호 8~64자(영문과 숫자 포함) | 3.1 |
 | 7 | enum 값 | `accommodation.type`은 확정(11/23 팀 합의). `room.grade`, `payment.method`는 ERD에 임시로 표기돼 있다. 값은 1.6에 있다 | 1.6 |
 | 8 | `region` 값 | 시도 단위 고정 값 17개 (`서울`, `부산`, `제주` 등) | 6, 7 |
@@ -33,7 +33,7 @@
 | 1 | 공통 응답 포맷 | 성공 응답은 `status`와 `data`만 담는다. `message`는 에러 응답에만 둔다. 페이지 포맷은 1.3 그대로 | 1.1~1.3, 전체 | D |
 | 3 | Refresh 토큰 저장 | Redis 에 저장하며 테이블은 없다(key `reservation:refresh:{userId}`, TTL = Refresh 수명). 사용자당 1개, 재발급 때 교체. 서버를 재시작하거나 여러 대로 늘려도 유지된다 | 3.3, 3.4 | A |
 | 4 | 소셜 전용 유저의 컬럼 | `login_id`, `password`, `phone`, `birth_date`는 모두 NOT NULL을 유지하고, 소셜 가입 시 서버가 임시 값을 넣는다. `login_id` = `{provider}_{providerUserId}` (예: `kakao_123456`), `password` = 랜덤 문자열의 BCrypt 해시, `phone` = `S` + 숫자 19자리(총 20자. 실제 번호는 숫자만이라 겹치지 않음), `birth_date` = `1900-01-01`. 역할은 GUEST 고정. **소셜 전용 계정 판단 기준**: `SOCIAL_USER` 연결이 있고 `login_id`가 서버 생성 형식인 계정. `phone`, `birth_date`가 임시 값이면 응답에서는 null로 돌려주고 5.2로 채우게 한다 | 4, 5 | A |
-| 5 | 소셜 로그인 콜백 응답 | 리다이렉트 없이 JSON 본문으로 Access 토큰을 전달한다. Refresh 토큰은 3.2 와 같은 HttpOnly 쿠키(2번)로 전달한다. 프론트가 생기면 쿠키만 심고 프론트 주소로 리다이렉트하는 방식으로 바꿀 수 있다 | 4.2 | A |
+| 5 | 소셜 로그인 콜백 응답 | Refresh 토큰을 3.2 와 같은 HttpOnly 쿠키(2번)로 심고 프론트 콜백 화면(`{프론트 주소}/oauth/callback`)으로 302 리다이렉트한다. Access 토큰은 본문으로 주지 않으며 프론트가 재발급(3.3)으로 받는다. 이번에 가입한 계정이면 `newUser=true`를, 실패하면 `error=social_login_failed`를 쿼리로 붙인다. 실패 이유는 구분해 알리지 않는다. (2026-12-03 변경: 이전에는 JSON 본문으로 응답) | 4.2 | A |
 | 14 | 포인트 규칙 | 1P = 1원, 1P 단위 사용. 결제 시 결제 금액(`amount`)의 5%를 적립하고 소수점 이하는 버린다. 예약 취소 시 사용분 환불. `POINT_HISTORY.amount`는 항상 양수로 저장 | 10, 11 | D |
 | 16 | 리뷰 재작성 | 삭제한 리뷰의 예약에는 다시 쓸 수 없다(ERD 설계 메모). 이미지는 리뷰당 최대 5장 | 12 | D |
 | 17 | 이미지 저장 | 저장 위치는 Google Cloud Storage(GCS). 버킷은 공개 읽기라 이미지 URL을 아는 누구나 볼 수 있고, 서명 URL은 쓰지 않는다. 업로드는 서버를 거친다(클라이언트가 GCS에 직접 올리지 않는다). 업로드 API(12.6)는 `https://storage.googleapis.com/{버킷}/images/{연}/{월}/{UUID}.{확장자}` 형식의 전체 URL을 돌려준다. 다른 절의 예시에 있는 `/images/...` 경로도 이 형식의 전체 URL로 읽는다. jpg, png, webp만 받으며 형식은 파일 내용으로 판별한다. 파일당 5MB 이하, 요청 전체는 6MB 이하이며 둘 중 하나라도 넘으면 413 `FILE_TOO_LARGE`. `imageUrls`에 넣는 값이 업로드 API가 준 URL인지는 검사하지 않는다 | 12.6 | D |
@@ -50,6 +50,7 @@
 | 29 | Access 토큰 즉시 무효화 | 로그아웃·비밀번호 변경·탈퇴 시 그 사용자에게 이미 발급된 Access 토큰을 다른 기기 것까지 모두 즉시 무효로 한다. 사용자별 무효화 시각을 Redis 에 저장하고(key `reservation:revoked-before:{userId}`, TTL = Access 수명), 발급 시각이 그보다 이른 토큰은 401 `UNAUTHORIZED` | 3.4, 5.3, 5.4 | A |
 | 30 | 로그인 실패 제한 | 같은 `loginId` 로 10분 안에 5번 실패하면 10분 동안 잠근다. 잠긴 동안은 비밀번호를 확인하지 않고 429 `LOGIN_LOCKED`. 없는 아이디도 똑같이 센다(아이디 존재 여부가 드러나지 않게). 성공하면 실패 횟수를 초기화한다. Redis 에 저장(key `reservation:login-fail:{loginId}`, `reservation:login-lock:{loginId}`, TTL 10분) | 3.2 | A |
 | 31 | 호스트 차단 | 호스트가 자기 숙소에 예약한 적 있는 게스트를 차단한다(`host_block` 테이블). 차단되면 그 호스트 숙소의 새 예약만 403 `BLOCKED_BY_HOST`("현재 이 숙소는 예약할 수 없습니다.")로 막고, 숙소는 그대로 보인다(비로그인 조회와 일관되게). 기존 예약은 유지. 해제하면 행을 삭제 | 9.1, 13     | A |
+| 32 | 프론트 연동 설정 | 프론트는 백엔드 주소를 직접 호출한다. 프론트 주소는 `http://localhost:5173`(로컬)과 `https://fe.be15-algo-study.xyz`(배포 테스트) 두 개다. **CORS**: 이 두 출처만 허용하고(`kdt.cors.allowed-origins`) 쿠키 전송을 허용한다. 허용 메서드는 GET, POST, PUT, PATCH, DELETE, OPTIONS, 허용 헤더는 `Authorization`, `Content-Type`. **소셜 로그인 후 돌아갈 주소**: `kdt.frontend.url`(환경변수 `FRONTEND_URL`, 기본 `http://localhost:5173`). **Refresh 쿠키**: `kdt.jwt.cookie-same-site`(`COOKIE_SAME_SITE`, 기본 `Lax`), `kdt.jwt.cookie-secure`(`COOKIE_SECURE`, 기본 `false`). 배포 프론트는 로컬 백엔드와 다른 사이트라서 `Lax`로는 재발급 요청에 쿠키가 실리지 않는다. 이때는 `FRONTEND_URL`을 배포 주소로, `COOKIE_SAME_SITE=None`, `COOKIE_SECURE=true`로 함께 바꾼다. `None`인데 `Secure`가 꺼져 있거나 값이 `Strict`·`Lax`·`None`이 아니면 서버가 시작되지 않는다 | 1, 3.2~3.4, 4.2 | A, D |
 ## 1. 공통
 
 - Base URL: `/api` (소셜 로그인 경로 2개는 예외)
@@ -58,6 +59,7 @@
 - 날짜: `YYYY-MM-DD`, 일시: ISO 8601 (`2026-11-23T14:00:00`)
 - 금액과 포인트: 정수 (원, P)
 - 삭제: 모두 soft delete. 삭제된 데이터는 조회에서 제외하고 404로 응답한다.
+- CORS와 쿠키 설정: 0-1의 32번
 
 **권한 표기**
 
@@ -209,7 +211,7 @@
 | 3.3 | POST | `/api/auth/reissue` | Access 토큰 재발급 | 공개 | A |
 | 3.4 | POST | `/api/auth/logout` | 로그아웃 | 로그인 | A |
 | 4.1 | GET | `/oauth2/authorization/{provider}` | 소셜 로그인 시작 | 공개 | A |
-| 4.2 | GET | `/login/oauth2/code/{provider}` | 소셜 로그인 콜백, 토큰 발급 | 공개 | A |
+| 4.2 | GET | `/login/oauth2/code/{provider}` | 소셜 로그인 콜백, 프론트로 리다이렉트 | 공개 | A |
 | 5.1 | GET | `/api/users/me` | 내 정보 조회 | 로그인 | A |
 | 5.2 | PATCH | `/api/users/me` | 내 정보 수정 | 로그인 | A |
 | 5.3 | PATCH | `/api/users/me/password` | 비밀번호 변경 | 로그인 | A |
@@ -324,7 +326,7 @@
 **응답 헤더**: Refresh 토큰은 본문이 아니라 쿠키로 전달한다(0-1의 2번).
 
 ```
-Set-Cookie: refreshToken=eyJhbGciOiJIUzI1NiJ9...; Path=/api/auth; Max-Age=1209600; HttpOnly; SameSite=Strict
+Set-Cookie: refreshToken=eyJhbGciOiJIUzI1NiJ9...; Path=/api/auth; Max-Age=1209600; HttpOnly; SameSite=Lax
 ```
 
 아이디와 비밀번호 중 어느 쪽이 틀렸는지는 알려주지 않는다.
@@ -357,7 +359,7 @@ Refresh 토큰으로 새 Access 토큰과 새 Refresh 토큰을 받는다. 기�
 **응답 헤더**: 새 Refresh 토큰을 쿠키로 다시 보낸다. 기존 쿠키를 덮어쓴다.
 
 ```
-Set-Cookie: refreshToken=eyJhbGciOiJIUzI1NiJ9...; Path=/api/auth; Max-Age=1209600; HttpOnly; SameSite=Strict
+Set-Cookie: refreshToken=eyJhbGciOiJIUzI1NiJ9...; Path=/api/auth; Max-Age=1209600; HttpOnly; SameSite=Lax
 ```
 
 **에러**: 401 `INVALID_REFRESH_TOKEN` (쿠키 없음, 위조·만료, 이미 재발급에 쓴 토큰, 로그아웃한 토큰, 탈퇴한 회원)
@@ -372,7 +374,7 @@ Set-Cookie: refreshToken=eyJhbGciOiJIUzI1NiJ9...; Path=/api/auth; Max-Age=120960
 **응답 200**: `data`는 null. 응답 헤더로 `refreshToken` 쿠키를 지운다.
 
 ```
-Set-Cookie: refreshToken=; Path=/api/auth; Max-Age=0; HttpOnly; SameSite=Strict
+Set-Cookie: refreshToken=; Path=/api/auth; Max-Age=0; HttpOnly; SameSite=Lax
 ```
 
 **에러**: 401 `UNAUTHORIZED`
@@ -396,20 +398,23 @@ Set-Cookie: refreshToken=; Path=/api/auth; Max-Age=0; HttpOnly; SameSite=Strict
 - 처음 로그인한 사용자면 `USERS`와 `SOCIAL_USER` 행을 만든다. 역할은 GUEST, 닉네임은 제공자가 준 값이다. `login_id`, `password`, `phone`, `birth_date`는 NOT NULL이므로 0-1의 4번에 정한 임시 값으로 채운다.
 - 이미 연결된 사용자면 그 계정으로 로그인한다.
 
-**응답 200** `data`: 3.2와 같은 구조에 아래 필드를 더한다.
+**응답 302**: 본문 없이 프론트 콜백 화면으로 리다이렉트한다(0-1의 5번). `{프론트 주소}`는 서버 설정 `kdt.frontend.url`이다.
 
-| 필드 | 타입 | 설명 |
-|---|---|---|
-| `isNewUser` | boolean | 이번 로그인으로 계정이 만들어졌으면 true |
-| `profileCompleted` | boolean | `phone`과 `birthDate`가 모두 임시 값이 아니면 true. false면 5.2로 채운다 |
+| 경우 | `Location` |
+|---|---|
+| 로그인 성공(기존 회원) | `{프론트 주소}/oauth/callback` |
+| 로그인 성공(이번에 가입) | `{프론트 주소}/oauth/callback?newUser=true` |
+| 실패 | `{프론트 주소}/oauth/callback?error=social_login_failed` |
 
-**응답 헤더**: Refresh 토큰은 3.2 와 같이 쿠키로 전달한다.
+**응답 헤더**: 성공하면 Refresh 토큰을 3.2 와 같이 쿠키로 전달한다. 실패하면 쿠키를 보내지 않는다.
 
 ```
-Set-Cookie: refreshToken=eyJhbGciOiJIUzI1NiJ9...; Path=/api/auth; Max-Age=1209600; HttpOnly; SameSite=Strict
+Set-Cookie: refreshToken=eyJhbGciOiJIUzI1NiJ9...; Path=/api/auth; Max-Age=1209600; HttpOnly; SameSite=Lax
 ```
 
-**에러**: 제공자 인증 실패 또는 사용자의 동의 취소 시 401 `UNAUTHORIZED`
+**이후 흐름**: 프론트 콜백 화면은 재발급(3.3)을 호출해 Access 토큰을 받는다. `phone`, `birthDate`를 채워야 하는지는 내 정보 조회(5.1)의 값이 null 인지로 판단한다.
+
+**실패**: 제공자 인증 실패, 사용자의 동의 취소, 탈퇴한 계정. 이유는 구분해 알리지 않고 서버 로그에만 남긴다.
 
 ## 5. 회원
 
