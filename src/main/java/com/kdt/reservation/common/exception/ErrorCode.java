@@ -44,6 +44,10 @@ public enum ErrorCode {
     BLOCK_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "차단할 수 없는 회원입니다."),
     GUEST_ALREADY_BLOCKED(HttpStatus.CONFLICT, "이미 차단한 회원입니다."),
     BLOCK_NOT_FOUND(HttpStatus.NOT_FOUND, "차단 내역을 찾을 수 없습니다."),
+    CHAT_ROOM_NOT_FOUND(HttpStatus.NOT_FOUND, "대화방을 찾을 수 없습니다."),
+    CHAT_ROOM_ACCESS_DENIED(HttpStatus.FORBIDDEN, "대화방에 접근할 권한이 없습니다."),
+    CHAT_NOT_ALLOWED(HttpStatus.FORBIDDEN, "현재 이 숙소에 문의할 수 없습니다."),
+    CHAT_ROOM_CLOSED(HttpStatus.CONFLICT, "메시지를 보낼 수 없는 대화방입니다."),
 
     INVALID_POINT_AMOUNT(HttpStatus.BAD_REQUEST, "사용 포인트가 올바르지 않습니다."),
     RESERVATION_NOT_PAYABLE(HttpStatus.CONFLICT, "결제할 수 없는 예약입니다."),
