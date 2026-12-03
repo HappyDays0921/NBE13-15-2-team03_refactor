@@ -1,19 +1,14 @@
 package com.kdt.reservation.common.delayedjob;
 
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ZSetOperations;
-import org.springframework.scheduling.TaskScheduler;
 
-import java.time.Clock;
 import java.time.Instant;
-import java.time.ZoneId;
-import java.util.List;
 
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verify;
@@ -30,20 +25,13 @@ public class DelayedJobSchedulerTest {
     @Mock
     private ZSetOperations<String,String>zSetOperations;
     @Mock
-    private TaskScheduler taskScheduler;
     private DelayedJobScheduler scheduler;
     @Mock
-    private DelayedJobWorker worker;
+    DelayedJobWorker worker;
 
-    private void createWorker(List<DelayedJobHandler> handlers){
-        Clock clock = Clock.fixed(Instant.ofEpochMilli(NOW), ZoneId.of("Asia/Seoul"));
-        worker = new DelayedJobWorker(redisTemplate,taskScheduler,clock,handlers);
-    }
-
-    //테스트 대상 만들기
     @BeforeEach
     void setUp(){
-        scheduler=new DelayedJobScheduler(worker,redisTemplate);
+        scheduler=new DelayedJobScheduler(worker, redisTemplate);
     }
 
     @Test
@@ -64,8 +52,6 @@ public class DelayedJobSchedulerTest {
         verify(zSetOperations).remove(KEY,"501");
     }
 
-    @Test
-    @DisplayName("핸들러가 없으면 작업을 지우지 않고 30초 뒤로 재등록한다")
 
 
 }
