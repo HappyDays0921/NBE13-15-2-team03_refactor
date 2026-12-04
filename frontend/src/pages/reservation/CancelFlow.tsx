@@ -10,7 +10,7 @@ import { NoticeModal } from '../../components/NoticeModal.tsx'
 import { formatMonthDay, formatStay } from '../../lib/dates.ts'
 import { formatPoint, formatWon } from '../../lib/labels.ts'
 import { AccommodationThumb } from './AccommodationThumb.tsx'
-import { earnPreview, lastCancelDate } from './rules.ts'
+import { lastCancelDate } from './rules.ts'
 import flow from './PaymentFlow.module.css'
 import styles from './CancelFlow.module.css'
 
@@ -55,11 +55,11 @@ export function CancelFlow({ reservationId, onClose }: CancelFlowProps) {
       <NoticeModal
         open
         onClose={onClose}
-        title={expired ? '지금은 취소할 수 없어요' : '이미 취소된 예약이에요'}
+        title={expired ? '지금은 취소할 수 없어요' : '이미 취소됐거나 만료된 예약이에요'}
         body={
           expired
             ? '예약 취소는 체크인 전날까지만 할 수 있어요. 이 예약은 취소할 수 있는 날이 지났어요.'
-            : '이 예약은 이미 취소됐어요. 예약 상세에서 상태를 확인해 주세요.'
+            : '이 예약은 이미 취소됐거나 결제 기한이 지나 만료됐어요. 예약 상세에서 상태를 확인해 주세요.'
         }
         status={rejected.status}
         code={rejected.code}
@@ -101,10 +101,6 @@ export function CancelFlow({ reservationId, onClose }: CancelFlowProps) {
                 <div>
                   <dt>돌려받는 포인트</dt>
                   <dd className={`${flow.strong} ${flow.positive}`}>+{formatPoint(payment.usedPoint)}</dd>
-                </div>
-                <div className={flow.muted}>
-                  <dt>이 결제로 적립된 {formatPoint(earnPreview(payment.amount))}</dt>
-                  <dd>그대로 유지</dd>
                 </div>
               </>
             ) : (

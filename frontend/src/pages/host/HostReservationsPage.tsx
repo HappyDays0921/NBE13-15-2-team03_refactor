@@ -31,7 +31,7 @@ import styles from './HostReservationsPage.module.css'
 const PAGE_SIZE = 10
 const OWNER_ERRORS = ['NOT_ACCOMMODATION_OWNER', 'FORBIDDEN', 'ACCOMMODATION_NOT_FOUND']
 
-type Tab = 'ALL' | ReservationStatus
+type Tab = 'ALL' | Exclude<ReservationStatus, 'FAILED'>
 
 const TAB_LABEL: Record<Tab, string> = {
   ALL: '전체',
@@ -45,7 +45,7 @@ export function HostReservationsPage() {
   const { id = '' } = useParams()
   const [params, setParams] = useSearchParams()
   const statusParam = params.get('status')
-  const tab: Tab = statusParam && statusParam in RESERVATION_BADGE ? (statusParam as ReservationStatus) : 'ALL'
+  const tab: Tab = statusParam && statusParam in TAB_LABEL ? (statusParam as Tab) : 'ALL'
   const roomId = Number(params.get('roomId')) || undefined
   const page = Math.max(0, Number(params.get('page')) || 0)
   const owned = useOwnedAccommodation(id)

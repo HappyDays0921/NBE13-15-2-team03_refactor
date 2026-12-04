@@ -20,7 +20,7 @@ export type Region =
 export type RoomGrade = 'STANDARD' | 'DELUXE' | 'SUITE'
 export type PaymentMethod = 'CARD' | 'BANK_TRANSFER' | 'KAKAO_PAY'
 export type PaymentStatus = 'READY' | 'PAID' | 'FAILED' | 'CANCELLED'
-export type ReservationStatus = 'PENDING' | 'CONFIRMED' | 'CANCELLED'
+export type ReservationStatus = 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'FAILED'
 export type PointType = 'EARN' | 'USE' | 'REFUND'
 export type Role = 'GUEST' | 'HOST' | 'ADMIN'
 export type FeatureTarget = 'ACCOMMODATION' | 'ROOM'
@@ -94,6 +94,7 @@ export const RESERVATION_BADGE: Record<ReservationStatus, BadgeSpec> = {
   PENDING: { label: '결제 대기', tone: 'warn' },
   CONFIRMED: { label: '예약 확정', tone: 'positive' },
   CANCELLED: { label: '취소됨', tone: 'muted' },
+  FAILED: { label: '결제 기한 만료', tone: 'muted' },
 }
 
 export const POINT_BADGE: Record<PointType, BadgeSpec> = {

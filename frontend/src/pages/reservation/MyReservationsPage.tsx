@@ -24,7 +24,7 @@ import styles from './MyReservationsPage.module.css'
 
 const PAGE_SIZE = 5
 
-type Tab = 'ALL' | ReservationStatus
+type Tab = 'ALL' | Exclude<ReservationStatus, 'FAILED'>
 
 const TAB_LABEL: Record<Tab, string> = {
   ALL: '전체',
@@ -54,7 +54,7 @@ export function MyReservationsPage() {
   const { user } = useAuth()
   const [params, setParams] = useSearchParams()
   const statusParam = params.get('status')
-  const tab: Tab = statusParam && statusParam in RESERVATION_BADGE ? (statusParam as ReservationStatus) : 'ALL'
+  const tab: Tab = statusParam && statusParam in TAB_LABEL ? (statusParam as Tab) : 'ALL'
   const page = Math.max(0, Number(params.get('page')) || 0)
   const { data, error, isPending } = useMyReservations(tab === 'ALL' ? undefined : tab, page, PAGE_SIZE)
   const now = useNow()
@@ -103,6 +103,7 @@ export function MyReservationsPage() {
           const cancellable = canCancel(r.checkInDate)
           const finished = isStayFinished(r.checkOutDate)
           const cancelled = r.status === 'CANCELLED'
+          const failed = r.status === 'FAILED'
           const detail = `/reservations/${r.reservationId}`
           return (
             <article key={r.reservationId} className={styles.row} data-status={r.status}>
@@ -127,6 +128,7 @@ export function MyReservationsPage() {
                     </span>
                   )}
                   {cancelled && <span className={styles.hint}>취소된 예약이에요</span>}
+                  {failed && <span className={styles.hint}>기한 안에 결제하지 않아 만료됐어요</span>}
                 </div>
                 <Link to={detail} className={styles.name}>
                   {r.accommodation.name} · {r.room.name}
@@ -176,7 +178,7 @@ export function MyReservationsPage() {
                     </Button>
                   </>
                 )}
-                {cancelled && (
+                {(cancelled || failed) && (
                   <Button variant="soft" size="sm" style={{ padding: '0 16px' }} to={detail}>
                     상세 보기
                   </Button>
