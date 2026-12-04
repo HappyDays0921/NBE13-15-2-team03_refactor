@@ -1,8 +1,6 @@
 package com.kdt.reservation.reservation;
 
 import com.kdt.reservation.accommodation.Accommodation;
-import com.kdt.reservation.common.delayedjob.DelayedJobScheduler;
-import com.kdt.reservation.common.delayedjob.JobType;
 import com.kdt.reservation.common.exception.BusinessException;
 import com.kdt.reservation.common.exception.ErrorCode;
 import com.kdt.reservation.hostblock.HostBlockService;
@@ -17,9 +15,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
-import java.time.Clock;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Optional;
 
@@ -30,11 +27,9 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 import static org.mockito.Mockito.mock;
 
-// ReservationService 테스트 (예약 단건 조회, 예약 생성 시 만료 작업 예약)
+// ReservationService 테스트 (예약 단건 조회, 예약 생성 시 이벤트 발행)
 @ExtendWith(MockitoExtension.class)
 class ReservationServiceTest {
-
-    private static final Instant NOW = Instant.parse("2026-12-04T03:00:00Z");
 
     @Mock
     private ReservationRepository reservationRepository;
@@ -52,17 +47,14 @@ class ReservationServiceTest {
     private HostBlockService hostBlockService;
 
     @Mock
-    private DelayedJobScheduler delayedJobScheduler;
-
-    @Mock
-    private Clock clock;
+    private ApplicationEventPublisher applicationEventPublisher;
 
     @InjectMocks
     private ReservationService reservationService;
 
     @Test
-    @DisplayName("예약을 생성하면 결제 기한 시각에 만료 작업을 예약한다")
-    void create_schedulesExpireJob() {
+    @DisplayName("예약을 생성하면 저장된 예약 ID로 예약 생성 이벤트를 발행한다")
+    void create_publishesCreatedEvent() {
         Users host = mock(Users.class);
         given(host.getId()).willReturn(2L);
         Accommodation accommodation = new Accommodation();
@@ -77,14 +69,12 @@ class ReservationServiceTest {
         given(roomRepository.findById(10L)).willReturn(Optional.of(room));
         given(userRepository.findById(1L)).willReturn(Optional.of(mock(Users.class)));
         given(reservationRepository.save(any(Reservation.class))).willReturn(saved);
-        given(clock.instant()).willReturn(NOW);
         CreateReservationRequest request = new CreateReservationRequest(
                 10L, LocalDate.of(2026, 12, 24), LocalDate.of(2026, 12, 26), 2);
 
         reservationService.create(request, 1L);
 
-        then(delayedJobScheduler).should()
-                .schedule(JobType.RESERVATION_EXPIRE, 501L, NOW.plus(Reservation.PAYMENT_TIMEOUT));
+        then(applicationEventPublisher).should().publishEvent(new ReservationCreatedEvent(501L));
     }
 
     @Test
