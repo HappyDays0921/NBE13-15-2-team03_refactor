@@ -72,7 +72,8 @@ function Content({ data }: { data: ReservationDetail }) {
   const payments: Payment[] = fetched && fetched.length > 0 ? fetched : data.payment ? [data.payment] : []
   const payment = data.payment
   const mine = user?.userId === data.guest.userId
-  const active = data.status !== 'CANCELLED'
+  const active = data.status === 'PENDING' || data.status === 'CONFIRMED'
+  const failed = data.status === 'FAILED'
   const cancellable = active && canCancel(data.checkInDate)
   const finished = isStayFinished(data.checkOutDate)
   const badge = RESERVATION_BADGE[data.status]
@@ -135,6 +136,8 @@ function Content({ data }: { data: ReservationDetail }) {
                   <br />
                   리뷰는 체크아웃 당일({formatMonthDay(data.checkOutDate)})부터 쓸 수 있어요.
                 </>
+              ) : failed ? (
+                '기한 안에 결제하지 않아 만료된 예약이에요.'
               ) : (
                 '취소된 예약이에요.'
               )}
@@ -188,9 +191,13 @@ function Content({ data }: { data: ReservationDetail }) {
               )}
             </dl>
             {payment?.status === 'PAID' && (
-              <span className={styles.earned}>적립 포인트 {formatPoint(earnPreview(payment.amount))}</span>
+              <span className={styles.earned}>체크아웃 다음날 적립 {formatPoint(earnPreview(payment.amount))}</span>
             )}
-            {!payment && <span className={styles.note}>{active ? '아직 결제하지 않았어요.' : '결제 없이 취소됐어요.'}</span>}
+            {!payment && (
+              <span className={styles.note}>
+                {active ? '아직 결제하지 않았어요.' : failed ? '결제 없이 만료됐어요.' : '결제 없이 취소됐어요.'}
+              </span>
+            )}
           </section>
 
           <section className={styles.sideCard}>

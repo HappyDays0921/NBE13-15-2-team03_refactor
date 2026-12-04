@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -115,4 +116,25 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
               and r.user.id = :guestId
             """)
     boolean existsByHostIdAndGuestId(@Param("hostId") Long hostId, @Param("guestId") Long guestId);
+
+    // 기준 시각 이전에 생성된 PENDING 예약의 ID를 조회한다
+    @Query("""
+            select r.id from Reservation r
+            where r.status = com.kdt.reservation.reservation.Status.PENDING
+            and r.created_at < :threshold
+            """)
+    List<Long> findExpiredPendingIds(@Param("threshold") LocalDateTime threshold);
+
+    // 체크아웃이 지났고 적립 내역이 없는 CONFIRMED 예약을 조회한다
+    @Query("""
+            select r from Reservation r
+            where r.status = com.kdt.reservation.reservation.Status.CONFIRMED
+            and r.check_out_date < :today
+            and not exists (
+                        select 1 from PointHistory ph
+                        where ph.reservation = r
+                        and ph.pointType = com.kdt.reservation.point.PointType.EARN
+                        )
+            """)
+    List<Reservation> findPointEarnTargets(@Param("today") LocalDate today);
 }

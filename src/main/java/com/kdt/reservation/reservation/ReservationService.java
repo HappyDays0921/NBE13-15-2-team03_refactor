@@ -18,15 +18,14 @@ import com.kdt.reservation.user.Role;
 import com.kdt.reservation.user.UserRepository;
 import com.kdt.reservation.user.Users;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Clock;
-import java.time.LocalDate;
-import java.time.LocalDateTime;
+import java.time.*;
 import java.time.temporal.ChronoUnit;
 import java.util.HashSet;
 import java.util.List;
@@ -45,6 +44,8 @@ public class ReservationService {
     private final PointService pointService;
     private final AccommodationRepository accommodationRepository;
     private final HostBlockService hostBlockService; // 임재상 추가 - 호스트 차단 서비스
+    private final ApplicationEventPublisher applicationEventPublisher;
+
 
     //9.1 예약 생성
     @Transactional
@@ -76,7 +77,7 @@ public class ReservationService {
         if (extraPerson < 0)
             extraPerson = 0;
         LocalDateTime createtime = LocalDateTime.now();
-        LocalDateTime deadline = createtime.plusMinutes(10);
+        LocalDateTime deadline = createtime.plus(Reservation.PAYMENT_TIMEOUT);
 
         int totalprice = room.getPrice() * nights
                 + room.getExtra_person_fee() * extraPerson * nights;
@@ -90,7 +91,7 @@ public class ReservationService {
                 request.checkInDate(), request.checkOutDate(), createtime);
 
         Reservation saved = this.reservationRepository.save(reservation);
-
+        this.applicationEventPublisher.publishEvent(new ReservationCreatedEvent(saved.getId()));
         CreateReservationResponse dto = CreateReservationResponse.from(saved, nights, deadline);
         return ApiResponse.created(dto);
 

@@ -69,5 +69,9 @@ kdt:
     url: ${FRONTEND_URL:http://localhost:5173}
   cors:
     allowed-origins: http://localhost:5173,https://fe.be15-algo-study.xyz
+  delayed-job:
+    point-earn-recovery-cron: "0 30 11 * * *"
+    expire-recovery-interval: "PT1H"
+    point-earn-time: "11:00"
 
 

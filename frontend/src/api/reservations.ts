@@ -83,7 +83,7 @@ export interface CancelResult {
 }
 
 export const RESERVATIONS_KEY = ['reservations']
-const STATUSES: ReservationStatus[] = ['PENDING', 'CONFIRMED', 'CANCELLED']
+const STATUSES: ReservationStatus[] = ['PENDING', 'CONFIRMED', 'CANCELLED', 'FAILED']
 const MERGE_SIZE = 100
 
 export const createReservation = (body: CreateReservationRequest) =>

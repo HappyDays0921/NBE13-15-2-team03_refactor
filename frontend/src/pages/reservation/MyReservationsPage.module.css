@@ -83,11 +83,13 @@
   font-size: 18px;
 }
 
-.row[data-status='CANCELLED'] .name {
+.row[data-status='CANCELLED'] .name,
+.row[data-status='FAILED'] .name {
   color: var(--sub);
 }
 
-.row[data-status='CANCELLED'] .price {
+.row[data-status='CANCELLED'] .price,
+.row[data-status='FAILED'] .price {
   color: var(--sub);
   text-decoration: line-through;
 }

@@ -113,7 +113,7 @@ export function PaymentFlow({ target, onClose }: PaymentFlowProps) {
             <dd>{formatPoint(result.usedPoint)}</dd>
           </div>
           <div className={styles.positive}>
-            <dt>적립된 포인트</dt>
+            <dt>적립 예정 포인트 (체크아웃 다음날)</dt>
             <dd className={styles.strong}>+{formatPoint(result.earnedPoint)}</dd>
           </div>
           <div className={styles.muted}>
@@ -139,8 +139,8 @@ export function PaymentFlow({ target, onClose }: PaymentFlowProps) {
     return (
       <Modal open onClose={onClose} title="결제 기한이 지났어요" width={480} padding={32} titleSize={28} align="center" icon={EXPIRED_ICON} alert hideClose>
         <p className={styles.sub}>
-          예약 후 10분 안에 결제하지 않아 예약번호 {target.reservationId} 예약이 자동으로 취소됐어요. 같은 날짜가
-          비어 있다면 다시 예약할 수 있어요.
+          예약 후 10분 안에 결제하지 않아 예약번호 {target.reservationId} 예약이 만료됐어요. 같은 날짜가 비어 있다면
+          다시 예약할 수 있어요.
         </p>
         <ErrorCode status={409} code="RESERVATION_NOT_PAYABLE" />
         <div className={styles.actions}>
@@ -177,7 +177,7 @@ export function PaymentFlow({ target, onClose }: PaymentFlowProps) {
     <Modal open onClose={onClose} title="결제하기" width={520} gap={20} titleSize={28}>
       <div role="timer" className={styles.timer}>
         <span>
-          결제 기한 <strong>{formatTime(target.deadline)}</strong>까지 · 지나면 예약이 자동 취소돼요
+          결제 기한 <strong>{formatTime(target.deadline)}</strong>까지 · 지나면 예약이 만료돼요
         </span>
         <strong className={styles.countdown}>{formatCountdown(remaining)}</strong>
       </div>

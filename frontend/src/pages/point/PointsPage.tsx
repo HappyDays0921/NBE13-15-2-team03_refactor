@@ -21,7 +21,7 @@ const TABS: { value: Tab; label: string }[] = [
 ]
 
 const DESCRIPTION: Record<PointType, string> = {
-  EARN: '결제 적립',
+  EARN: '체크아웃 후 적립',
   USE: '결제에 사용',
   REFUND: '예약 취소로 사용분 환불',
 }
@@ -49,7 +49,7 @@ export function PointsPage() {
         <strong>{balance.data ? formatPoint(balance.data.balance) : balance.error ? '-' : ''}</strong>
         <ul>
           <li>1P = 1원, 1P 단위로 쓸 수 있어요</li>
-          <li>결제 금액의 5%가 적립돼요</li>
+          <li>결제 금액의 5%가 체크아웃 다음날 적립돼요</li>
           <li>예약을 취소하면 쓴 포인트를 돌려받아요</li>
         </ul>
       </section>
