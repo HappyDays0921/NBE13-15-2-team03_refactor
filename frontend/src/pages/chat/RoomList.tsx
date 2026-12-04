@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { useChatRooms } from '../../api/chat.ts'
 import { ApiError } from '../../api/types.ts'
 import { Alert } from '../../components/Alert.tsx'
+import { UnreadCount } from '../../components/UnreadCount.tsx'
 import { formatDate, formatMonthDay, formatTime, todayISO } from '../../lib/dates.ts'
 import styles from './RoomList.module.css'
 
@@ -15,8 +16,6 @@ const EMPTY = {
   guest: '아직 문의한 대화가 없어요. 숙소 상세에서 문의하기를 누르면 대화가 시작돼요.',
   host: '아직 받은 문의가 없어요. 게스트가 문의를 보내면 여기에 보여요.',
 }
-
-const UNREAD_MAX = 99
 
 // 오늘이면 시각, 올해면 월.일, 그 밖에는 연.월.일로 보여 준다
 function formatWhen(iso: string): string {
@@ -55,11 +54,7 @@ export function RoomList({ area, base, activeId }: RoomListProps) {
             <span className={styles.accommodation}>{room.accommodation.name}</span>
             <span className={styles.line}>
               <span className={styles.last}>{room.lastMessage}</span>
-              {room.unreadCount > 0 && (
-                <span className={styles.unread} aria-label={`안 읽은 메시지 ${room.unreadCount}개`}>
-                  {room.unreadCount > UNREAD_MAX ? `${UNREAD_MAX}+` : room.unreadCount}
-                </span>
-              )}
+              <UnreadCount count={room.unreadCount} />
             </span>
           </Link>
         </li>
