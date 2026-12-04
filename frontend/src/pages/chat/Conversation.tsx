@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { Link } from 'react-router-dom'
+import { useAccommodation } from '../../api/accommodations.ts'
 import { readChatRoom, useChatMessages, useChatRoom } from '../../api/chat.ts'
+import type { ChatAccommodation } from '../../api/chat.ts'
 import { ApiError } from '../../api/types.ts'
 import { useAuth } from '../../auth/authStore.ts'
 import { applyRead, mergeHeld, setActiveRoom } from '../../chat/chatSync.ts'
@@ -27,6 +29,17 @@ function Failure({ error }: { error: Error }) {
       body={api?.message ?? '잠시 뒤에 다시 시도해 주세요.'}
       action={api && <ErrorCode status={api.status} code={api.code} />}
     />
+  )
+}
+
+// 숙소 이름. 보낼 수 없는 방이면 숙소가 남아 있는지 확인하고, 확인된 숙소에만 링크를 건다
+function AccommodationName({ accommodation, closed }: { accommodation: ChatAccommodation; closed: boolean }) {
+  const alive = useAccommodation(String(accommodation.id), closed).isSuccess
+  if (closed && !alive) return <span className={styles.accommodation}>{accommodation.name}</span>
+  return (
+    <Link to={`/accommodations/${accommodation.id}`} className={styles.accommodation}>
+      {accommodation.name}
+    </Link>
   )
 }
 
@@ -72,9 +85,7 @@ export function Conversation({ roomId }: { roomId: number }) {
     <section className={styles.box}>
       <header className={styles.head}>
         <strong className={styles.nickname}>{room.data.counterpart.nickname}</strong>
-        <Link to={`/accommodations/${room.data.accommodation.id}`} className={styles.accommodation}>
-          {room.data.accommodation.name}
-        </Link>
+        <AccommodationName accommodation={room.data.accommodation} closed={!room.data.canSend} />
       </header>
       <MessageList
         messages={list}
