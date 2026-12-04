@@ -17,6 +17,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import com.kdt.reservation.chat.realtime.ChatMessageSentEvent;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.util.*;
 
@@ -38,6 +40,7 @@ public class ChatService {
     private final AccommodationRepository accommodationRepository;
     private final UserService userService;
     private final HostBlockService hostBlockService;
+    private final ApplicationEventPublisher eventPublisher;
 
     // 문의하기: 이 숙소에 내 방이 있으면 그 방, 없으면 새로 (get-or-create)
     // 트랜잭션 없음 (위 설명 참고)
@@ -149,7 +152,11 @@ public class ChatService {
         // 내가 보낸 메시지는 내가 읽은 것으로 (A3)
         updateLastRead(room, userId, saved.getId());
 
-        return ChatMessageResponse.of(saved);
+        ChatMessageResponse response = ChatMessageResponse.of(saved);
+        // 실시간 전송은 여기서 하지 않고 "보냈다" 는 사실만 알린다. 커밋된 뒤 ChatMessagePushListener 가 보낸다
+        eventPublisher.publishEvent(new ChatMessageSentEvent(
+                room.getId(), room.getGuest().getId(), room.getHost().getId(), response));
+        return response;
     }
 
     // 읽음 처리: 지금보다 클 때만 바뀐다 (쿼리가 처리)

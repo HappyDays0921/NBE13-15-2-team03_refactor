@@ -95,6 +95,9 @@ public class SecurityConfig {
                         // == 호스트 차단 ==
                         .requestMatchers("/api/host/**").hasRole("HOST")
 
+                        // WebSocket 연결 요청(HTTP)에는 토큰이 없다. 인증은 STOMP CONNECT 에서 한다 (StompAuthChannelInterceptor)
+                        .requestMatchers("/ws").permitAll()
+
                         // ===== 나머지 전부 로그인 필요 =====
                         // 회원(/api/users/me), 로그아웃, 예약 상세·취소, 결제, 포인트, 리뷰 작성·수정·삭제, 이미지 업로드
                         // "본인 것만" 검사는 각 서비스에서 한다

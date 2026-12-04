@@ -2,7 +2,7 @@
 
 - 작성일: 2026-11-23 (최종 수정 2026-12-03, 소셜 로그인 콜백 리다이렉트·CORS·쿠키 설정, 호스트 차단·숙소 문의 채팅 반영)
 - 기준 문서: `docs/erd.md`, `db/01_schema.sql` (테이블 15개: USERS, SOCIAL_USER, ACCOMMODATION, ACCOMMODATION_IMAGE, ROOM, ROOM_IMAGE, FEATURE, ACCOMMODATION_FEATURE, ROOM_FEATURE, RESERVATION, PAYMENT, POINT, POINT_HISTORY, REVIEW, REVIEW_IMAGE)
-- 범위: 엔드포인트 45개 (JSON API 43개, Spring Security가 처리하는 소셜 로그인 경로 2개)
+- 범위: 엔드포인트 46개 (JSON API 43개, Spring Security가 처리하는 소셜 로그인 경로 2개, 채팅 실시간 알림 WebSocket 1개)
 - 명세 작성: 김진형
 - 담당 표기: A 임재상(인증·회원·소셜 로그인·보안 설정), B 김진형(숙소·객실), C 천승혁(예약·결제·예약 일정 조회), D 최건(포인트·리뷰·이미지 업로드·공통 모듈)
 
@@ -51,7 +51,7 @@
 | 30 | 로그인 실패 제한 | 같은 `loginId` 로 10분 안에 5번 실패하면 10분 동안 잠근다. 잠긴 동안은 비밀번호를 확인하지 않고 429 `LOGIN_LOCKED`. 없는 아이디도 똑같이 센다(아이디 존재 여부가 드러나지 않게). 성공하면 실패 횟수를 초기화한다. Redis 에 저장(key `reservation:login-fail:{loginId}`, `reservation:login-lock:{loginId}`, TTL 10분) | 3.2 | A |
 | 31 | 호스트 차단 | 호스트가 자기 숙소에 예약한 적 있는 게스트를 차단한다(`host_block` 테이블). 차단되면 그 호스트 숙소의 새 예약만 403 `BLOCKED_BY_HOST`("현재 이 숙소는 예약할 수 없습니다.")로 막고, 숙소는 그대로 보인다(비로그인 조회와 일관되게). 기존 예약은 유지. 해제하면 행을 삭제 | 9.1, 13     | A |
 | 32 | 프론트 연동 설정 | 프론트는 백엔드 주소를 직접 호출한다. 프론트 주소는 `http://localhost:5173`(로컬)과 `https://fe.be15-algo-study.xyz`(배포 테스트) 두 개다. **CORS**: 이 두 출처만 허용하고(`kdt.cors.allowed-origins`) 쿠키 전송을 허용한다. 허용 메서드는 GET, POST, PUT, PATCH, DELETE, OPTIONS, 허용 헤더는 `Authorization`, `Content-Type`. **소셜 로그인 후 돌아갈 주소**: `kdt.frontend.url`(환경변수 `FRONTEND_URL`, 기본 `http://localhost:5173`). **Refresh 쿠키**: `kdt.jwt.cookie-same-site`(`COOKIE_SAME_SITE`, 기본 `Lax`), `kdt.jwt.cookie-secure`(`COOKIE_SECURE`, 기본 `false`). 배포 프론트는 로컬 백엔드와 다른 사이트라서 `Lax`로는 재발급 요청에 쿠키가 실리지 않는다. 이때는 `FRONTEND_URL`을 배포 주소로, `COOKIE_SAME_SITE=None`, `COOKIE_SECURE=true`로 함께 바꾼다. `None`인데 `Secure`가 꺼져 있거나 값이 `Strict`·`Lax`·`None`이 아니면 서버가 시작되지 않는다 | 1, 3.2~3.4, 4.2 | A, D |
-| 33 | 숙소 문의 채팅 | 숙소 1개와 게스트 1명당 대화방 1개(`chat_room`, UNIQUE). 대화는 게스트만 시작하고, 호스트는 답장한다. 메시지 목록은 커서 방식(`before` 위로 스크롤, `after` 새 메시지)이고, 읽음은 방에 "마지막으로 읽은 메시지 id"만 저장한다. 호스트에게 차단된 게스트는 문의·메시지 불가(403 `CHAT_NOT_ALLOWED`). 숙소 삭제·상대 탈퇴 후에는 읽기만 가능(409 `CHAT_ROOM_CLOSED`). 메시지는 1~500자, 수정·삭제 없음. 실시간 알림(WebSocket)은 이후 추가 | 14 | A |
+| 33 | 숙소 문의 채팅 | 숙소 1개와 게스트 1명당 대화방 1개(`chat_room`, UNIQUE). 대화는 게스트만 시작하고, 호스트는 답장한다. 메시지 목록은 커서 방식(`before` 위로 스크롤, `after` 놓친 메시지)이고, 읽음은 방에 "마지막으로 읽은 메시지 id"만 저장한다. 호스트에게 차단된 게스트는 문의·메시지 불가(403 `CHAT_NOT_ALLOWED`). 숙소 삭제·상대 탈퇴 후에는 읽기만 가능(409 `CHAT_ROOM_CLOSED`). 메시지는 1~500자, 수정·삭제 없음. **보내기·읽음은 REST, 받기는 WebSocket(STOMP)**: 메시지 저장이 커밋된 뒤 대화방 두 사람의 `/user/queue/chat` 으로 보낸다. 브로커는 스프링 내장이라 서버 1대 기준이며, 여러 대로 늘리면 Redis Pub/Sub 으로 바꾼다 | 14 | A |
 ## 1. 공통
 
 - Base URL: `/api` (소셜 로그인 경로 2개는 예외)
@@ -256,6 +256,7 @@
 | 14.4 | GET | `/api/chat-rooms/{roomId}/messages` | 메시지 목록 | 참여자 | A |
 | 14.5 | POST | `/api/chat-rooms/{roomId}/messages` | 메시지 보내기 | 참여자 | A |
 | 14.6 | POST | `/api/chat-rooms/{roomId}/read` | 읽음 처리 | 참여자 | A |
+| 14.7 | GET | `/ws` | 채팅 실시간 알림 연결 (WebSocket, STOMP) | 로그인 (CONNECT 헤더) | A |
 
 `/api/accommodations/me`, `/api/reservations/me`, `/api/reviews/me`는 `/{id}` 경로와 겹친다. `{id}`를 숫자 타입으로 받으면 Spring이 고정 경로 `me`를 먼저 매칭하므로 충돌하지 않는다.
 
@@ -1735,7 +1736,7 @@ soft delete다. 삭제한 리뷰는 목록과 평균 평점 계산에서 빠진�
 
 게스트가 숙소 주인(호스트)에게 문의하고 대화한다(0-1의 33번). 숙소 1개와 게스트 1명당 대화방이 1개이고, 대화는 게스트만 시작한다. "참여자"는 그 방의 게스트 또는 호스트다. 참여자가 아니면 403 `CHAT_ROOM_ACCESS_DENIED`.
 
-새 메시지 확인: 지금은 대화방 화면을 보는 동안 14.4를 `after`로 몇 초마다 호출한다. WebSocket 실시간 알림이 추가되면 `after`는 연결이 끊겼다 다시 붙었을 때 놓친 메시지를 받는 용도로만 쓴다.
+새 메시지 받기: 14.7의 WebSocket 으로 받는다. 연결이 끊겼다 다시 붙으면, 그사이 놓친 메시지는 14.4를 `after`로 호출해 받는다.
 
 보내기 가능 여부(`canSend`): 숙소가 삭제되지 않았고, 상대가 탈퇴하지 않았고, (게스트라면) 호스트에게 차단되지 않았을 때 true.
 
@@ -1833,6 +1834,31 @@ soft delete다. 삭제한 리뷰는 목록과 평균 평점 계산에서 빠진�
 
 **에러**: 400 `INVALID_INPUT`(이 방의 메시지가 아님), 401 `UNAUTHORIZED`, 403 `CHAT_ROOM_ACCESS_DENIED`, 404 `CHAT_ROOM_NOT_FOUND`
 
+### 14.7 실시간 알림 (WebSocket)
+
+`/ws` · STOMP · SockJS 없음 · 허용 출처는 CORS와 같다(0-1의 32번)
+
+보내기와 읽음은 REST(14.5, 14.6)로 하고, WebSocket 은 서버가 새 메시지를 밀어주는 용도로만 쓴다.
+
+**연결**: STOMP `CONNECT` 헤더에 `Authorization: Bearer {Access 토큰}`. 토큰이 없거나 만료·위조·취소됐으면 STOMP `ERROR` 후 연결을 끊는다. 토큰은 연결할 때만 검사하므로, 로그아웃할 때 프론트가 연결을 끊는다. Access 토큰을 재발급받은 뒤 다시 연결할 때는 새 토큰을 쓴다.
+
+**구독**: `/user/queue/chat` 하나만 구독할 수 있다(다른 주소는 `ERROR`). 내가 참여한 모든 대화방의 새 메시지가 온다. 클라이언트 → 서버 `SEND` 는 받지 않는다.
+
+**받는 메시지**
+
+```json
+{
+  "type": "MESSAGE",
+  "roomId": 12,
+  "data": { "messageId": 120, "senderId": 5, "content": "주차 가능한가요?", "createdAt": "2026-12-04T15:00:00" }
+}
+```
+
+- `data`는 14.5 응답과 같다.
+- 메시지 저장이 커밋된 뒤에 보낸다. 대화방의 게스트와 호스트 **둘 다**에게 보내므로, 보낸 사람도 받는다. 이미 화면에 있는 `messageId`면 무시한다.
+- 지금 보고 있는 대화방(`roomId`)의 메시지면 화면에 붙이고 14.6으로 읽음 처리한다. 다른 대화방이면 목록의 안 읽은 수를 올린다.
+- 연결이 끊긴 동안의 메시지는 오지 않는다. 다시 연결한 뒤 14.4를 `after`로 호출해 받는다.
+- 서버 1대 기준이다(내장 브로커). 서버를 여러 대로 늘리면 Redis Pub/Sub 으로 바꿔야 다른 서버에 연결된 사람에게도 간다.
 
 ## 15. 담당자별 확인 요청
 
