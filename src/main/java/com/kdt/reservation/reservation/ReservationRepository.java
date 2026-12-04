@@ -117,6 +117,7 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
             """)
     boolean existsByHostIdAndGuestId(@Param("hostId") Long hostId, @Param("guestId") Long guestId);
 
+    // 기준 시각 이전에 생성된 PENDING 예약의 ID를 조회한다
     @Query("""
             select r.id from Reservation r
             where r.status = com.kdt.reservation.reservation.Status.PENDING
@@ -124,6 +125,7 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
             """)
     List<Long> findExpiredPendingIds(@Param("threshold") LocalDateTime threshold);
 
+    // 체크아웃이 지났고 적립 내역이 없는 CONFIRMED 예약을 조회한다
     @Query("""
             select r from Reservation r
             where r.status = com.kdt.reservation.reservation.Status.CONFIRMED
