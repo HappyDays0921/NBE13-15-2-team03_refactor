@@ -22,6 +22,9 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.test.util.ReflectionTestUtils;
+import com.kdt.reservation.chat.realtime.ChatMessageSentEvent;
+import org.mockito.ArgumentCaptor;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -32,7 +35,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -56,6 +58,8 @@ class ChatServiceTest {
     private UserService userService;
     @Mock
     private HostBlockService hostBlockService;
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
 
     @InjectMocks
     private ChatService chatService;
@@ -303,6 +307,14 @@ class ChatServiceTest {
         assertThat(response.content()).isEqualTo("주차 가능한가요?");
         verify(chatRoomRepository).updateLastMessage(ROOM_ID, "주차 가능한가요?", sentAt);
         verify(chatRoomRepository).updateGuestLastRead(ROOM_ID, 120L);
+
+        // 실시간 전송용 이벤트: 받을 두 사람과 메시지를 담아 발행
+        ArgumentCaptor<ChatMessageSentEvent> captor = ArgumentCaptor.forClass(ChatMessageSentEvent.class);
+        verify(eventPublisher).publishEvent(captor.capture());
+        assertThat(captor.getValue().roomId()).isEqualTo(ROOM_ID);
+        assertThat(captor.getValue().guestId()).isEqualTo(GUEST_ID);
+        assertThat(captor.getValue().hostId()).isEqualTo(HOST_ID);
+        assertThat(captor.getValue().message().messageId()).isEqualTo(120L);
     }
 
     @Test
@@ -331,6 +343,7 @@ class ChatServiceTest {
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.CHAT_NOT_ALLOWED);
         verify(chatMessageRepository, never()).save(any());
+        verify(eventPublisher, never()).publishEvent(any());
     }
 
     @Test
