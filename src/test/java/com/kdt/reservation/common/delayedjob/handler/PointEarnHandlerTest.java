@@ -2,6 +2,7 @@ package com.kdt.reservation.common.delayedjob.handler;
 
 import com.kdt.reservation.point.PointEarnPolicy;
 import com.kdt.reservation.point.PointHistoryRepository;
+import com.kdt.reservation.point.PointRepository;
 import com.kdt.reservation.point.PointService;
 import com.kdt.reservation.point.PointType;
 import com.kdt.reservation.reservation.Reservation;
@@ -30,9 +31,13 @@ import static org.mockito.Mockito.mock;
 class PointEarnHandlerTest {
 
     private static final LocalDate CHECKOUT_DATE = LocalDate.of(2026, 12, 26);
+    private static final Long USER_ID = 7L;
 
     @Mock
     private PointHistoryRepository pointHistoryRepository;
+
+    @Mock
+    private PointRepository pointRepository;
 
     @Mock
     private PointService pointService;
@@ -50,9 +55,11 @@ class PointEarnHandlerTest {
     @DisplayName("CONFIRMED이고 적립 내역이 없으며 적립 시각이 지났으면 적립한다")
     void handle_earns() {
         Reservation reservation = reservation(Status.CONFIRMED);
+        given(reservation.getUser().getId()).willReturn(USER_ID);
         given(reservationRepository.findWithLockById(501L)).willReturn(Optional.of(reservation));
         given(pointHistoryRepository.existsByReservationIdAndPointType(501L, PointType.EARN)).willReturn(false);
         given(pointEarnPolicy.isEarnable(CHECKOUT_DATE)).willReturn(true);
+        given(pointRepository.existsByUserId(USER_ID)).willReturn(true);
 
         handler.handle(501L);
 
@@ -88,6 +95,21 @@ class PointEarnHandlerTest {
         given(pointEarnPolicy.isEarnable(CHECKOUT_DATE)).willReturn(false);
 
         handler.handle(501L);
+
+        then(pointService).shouldHaveNoInteractions();
+    }
+
+    @Test
+    @DisplayName("포인트 계좌가 없으면 예외 없이 끝내고 적립하지 않는다")
+    void handle_pointNotFound() {
+        Reservation reservation = reservation(Status.CONFIRMED);
+        given(reservation.getUser().getId()).willReturn(USER_ID);
+        given(reservationRepository.findWithLockById(501L)).willReturn(Optional.of(reservation));
+        given(pointHistoryRepository.existsByReservationIdAndPointType(501L, PointType.EARN)).willReturn(false);
+        given(pointEarnPolicy.isEarnable(CHECKOUT_DATE)).willReturn(true);
+        given(pointRepository.existsByUserId(USER_ID)).willReturn(false);
+
+        assertThatCode(() -> handler.handle(501L)).doesNotThrowAnyException();
 
         then(pointService).shouldHaveNoInteractions();
     }
