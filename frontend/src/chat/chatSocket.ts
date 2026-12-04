@@ -4,6 +4,8 @@ import type { ChatPush } from '../api/chat.ts'
 import { API_BASE, reissue } from '../api/client.ts'
 import { ApiError } from '../api/types.ts'
 import { authStore } from '../auth/authStore.ts'
+import { recordPush } from '../dev/apiLog.ts'
+import { DEV_TOOLS } from '../dev/devTools.ts'
 import { applyPush, resync } from './chatSync.ts'
 
 export type ChatSocketStatus = 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'stopped'
@@ -30,6 +32,13 @@ function subscribe(listener: () => void) {
   return () => {
     listeners.delete(listener)
   }
+}
+
+// 받은 푸시를 캐시에 반영하고 개발 도구 바에 남긴다
+function receive(body: string) {
+  const push = JSON.parse(body) as ChatPush
+  if (DEV_TOOLS) recordPush(DESTINATION, `방 ${push.roomId} · 메시지 ${push.data.messageId}`)
+  applyPush(push)
 }
 
 // 토큰을 재발급한다. 서버에 닿지 못한 경우는 다음 재연결 때 다시 시도하도록 통과시킨다
@@ -62,7 +71,7 @@ function connect() {
     onConnect: () => {
       if (client !== next) return
       rejections = 0
-      next.subscribe(DESTINATION, (frame) => applyPush(JSON.parse(frame.body) as ChatPush))
+      next.subscribe(DESTINATION, (frame) => receive(frame.body))
       setStatus('connected')
       if (connectedBefore) void resync().catch(() => undefined)
       connectedBefore = true
