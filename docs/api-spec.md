@@ -1,6 +1,6 @@
 # 숙소 예약 서비스 API 명세
 
-- 작성일: 2026-11-23 (최종 수정 2026-12-03, 소셜 로그인 콜백 리다이렉트·CORS·쿠키 설정, 호스트 차단·숙소 문의 채팅 반영)
+- 작성일: 2026-11-23 (최종 수정 2026-12-04, 미결제 예약 만료·체크아웃 후 포인트 적립 반영)
 - 기준 문서: `docs/erd.md`, `db/01_schema.sql` (테이블 15개: USERS, SOCIAL_USER, ACCOMMODATION, ACCOMMODATION_IMAGE, ROOM, ROOM_IMAGE, FEATURE, ACCOMMODATION_FEATURE, ROOM_FEATURE, RESERVATION, PAYMENT, POINT, POINT_HISTORY, REVIEW, REVIEW_IMAGE)
 - 범위: 엔드포인트 45개 (JSON API 43개, Spring Security가 처리하는 소셜 로그인 경로 2개)
 - 명세 작성: 김진형
@@ -19,10 +19,9 @@
 | 9 | `address_detail` 필수 여부 | ERD대로 필수 | 7.2 |
 | 10 | 숙소 목록 정렬 | `LATEST`(기본), `PRICE_ASC`, `PRICE_DESC` | 6.1 |
 | 11 | 예약 금액 계산 | `price × 박 수 + extra_person_fee × 초과 인원 × 박 수` | 9.1 |
-| 12 | PENDING 예약 만료 | 생성 후 10분 안에 결제하지 않으면 자동 취소 | 9.1, 10.1 |
 | 13 | 예약 취소 가능 시점 | 체크인 전날까지. 체크인 당일부터는 불가 | 9.4 |
-| 15 | 결제의 사용·적립 포인트 | `PAYMENT`에 포인트 컬럼이 없다. 응답의 `usedPoint`, `earnedPoint`는 `POINT_HISTORY`에서 `reservation_id`와 `type`으로 찾는다. `PAYMENT.used_point` 컬럼을 추가하면 조회가 단순해진다 | 9.3, 10 |
-| 20 | 취소 시 적립 포인트 | 회수하지 않는다. ERD의 내역 유형이 `EARN`, `USE`, `REFUND`뿐이라 회수를 기록할 수 없다. **이대로면 결제와 취소를 반복해 포인트를 쌓을 수 있다.** 회수 유형을 추가하거나 적립 시점을 체크아웃 이후로 옮겨야 한다 | 9.4, 11.2 |
+| 15 | 결제의 사용·적립 포인트 | `PAYMENT`에 포인트 컬럼이 없다. 응답의 `usedPoint`는 `POINT_HISTORY`에서 `reservation_id`와 `type`으로 찾는다. `earnedPoint`(10.1)는 결제 시점에 적립 내역이 없으므로 `amount`에서 계산한다. `PAYMENT.used_point` 컬럼을 추가하면 조회가 단순해진다 | 9.3, 10 |
+| 34 | 탈퇴한 회원의 포인트 적립 | 적립 시각에 회원이 탈퇴한 상태여도 적립한다. 탈퇴가 soft delete라 포인트 계좌가 남아 있다. 탈퇴한 회원을 복구할 때 포인트를 어떻게 다룰지 정해지면 다시 정한다 | 11 |
 
 ## 0-1. 확정한 결정
 
@@ -34,11 +33,13 @@
 | 3 | Refresh 토큰 저장 | Redis 에 저장하며 테이블은 없다(key `reservation:refresh:{userId}`, TTL = Refresh 수명). 사용자당 1개, 재발급 때 교체. 서버를 재시작하거나 여러 대로 늘려도 유지된다 | 3.3, 3.4 | A |
 | 4 | 소셜 전용 유저의 컬럼 | `login_id`, `password`, `phone`, `birth_date`는 모두 NOT NULL을 유지하고, 소셜 가입 시 서버가 임시 값을 넣는다. `login_id` = `{provider}_{providerUserId}` (예: `kakao_123456`), `password` = 랜덤 문자열의 BCrypt 해시, `phone` = `S` + 숫자 19자리(총 20자. 실제 번호는 숫자만이라 겹치지 않음), `birth_date` = `1900-01-01`. 역할은 GUEST 고정. **소셜 전용 계정 판단 기준**: `SOCIAL_USER` 연결이 있고 `login_id`가 서버 생성 형식인 계정. `phone`, `birth_date`가 임시 값이면 응답에서는 null로 돌려주고 5.2로 채우게 한다 | 4, 5 | A |
 | 5 | 소셜 로그인 콜백 응답 | Refresh 토큰을 3.2 와 같은 HttpOnly 쿠키(2번)로 심고 프론트 콜백 화면(`{프론트 주소}/oauth/callback`)으로 302 리다이렉트한다. Access 토큰은 본문으로 주지 않으며 프론트가 재발급(3.3)으로 받는다. 이번에 가입한 계정이면 `newUser=true`를, 실패하면 `error=social_login_failed`를 쿼리로 붙인다. 실패 이유는 구분해 알리지 않는다. (2026-12-03 변경: 이전에는 JSON 본문으로 응답) | 4.2 | A |
-| 14 | 포인트 규칙 | 1P = 1원, 1P 단위 사용. 결제 시 결제 금액(`amount`)의 5%를 적립하고 소수점 이하는 버린다. 예약 취소 시 사용분 환불. `POINT_HISTORY.amount`는 항상 양수로 저장 | 10, 11 | D |
+| 12 | PENDING 예약 만료 | 생성 후 10분 안에 결제하지 않으면 예약 상태를 `FAILED`로 바꾼다. `FAILED` 예약은 결제할 수 없고(409 `RESERVATION_NOT_PAYABLE`) 날짜를 막지 않는다. 서버가 꺼져 있어 제때 바꾸지 못한 예약은 서버 시작 시와 이후 주기적으로(`kdt.delayed-job.expire-recovery-interval`, 기본 1시간) 찾아서 바꾼다. (2026-12-04 확정: 이전 가정은 "자동 취소") | 1.6, 9.1, 10.1 | C, D |
+| 14 | 포인트 규칙 | 1P = 1원, 1P 단위 사용. 결제 금액(`amount`)의 5%를 적립하고 소수점 이하는 버린다. 적립은 체크아웃 다음날 11:00(한국 시각, `kdt.delayed-job.point-earn-time`)에 하며, 그때 예약이 `CONFIRMED`여야 한다. 서버가 꺼져 있어 그 시각을 놓치면 서버 시작 시나 매일 11:30의 점검에서 찾아 적립한다. 예약 취소 시 사용분 환불. `POINT_HISTORY.amount`는 항상 양수로 저장. (2026-12-04 변경: 이전에는 결제 시 적립) | 10, 11 | D |
 | 16 | 리뷰 재작성 | 삭제한 리뷰의 예약에는 다시 쓸 수 없다(ERD 설계 메모). 이미지는 리뷰당 최대 5장 | 12 | D |
 | 17 | 이미지 저장 | 저장 위치는 Google Cloud Storage(GCS). 버킷은 공개 읽기라 이미지 URL을 아는 누구나 볼 수 있고, 서명 URL은 쓰지 않는다. 업로드는 서버를 거친다(클라이언트가 GCS에 직접 올리지 않는다). 업로드 API(12.6)는 `https://storage.googleapis.com/{버킷}/images/{연}/{월}/{UUID}.{확장자}` 형식의 전체 URL을 돌려준다. 다른 절의 예시에 있는 `/images/...` 경로도 이 형식의 전체 URL로 읽는다. jpg, png, webp만 받으며 형식은 파일 내용으로 판별한다. 파일당 5MB 이하, 요청 전체는 6MB 이하이며 둘 중 하나라도 넘으면 413 `FILE_TOO_LARGE`. `imageUrls`에 넣는 값이 업로드 API가 준 URL인지는 검사하지 않는다 | 12.6 | D |
 | 18 | 탈퇴한 아이디·전화번호 | 재사용하지 않는다. `login_id`, `phone`이 UK이고 탈퇴가 soft delete라 현 스키마로는 재사용할 수 없다. 체크아웃 전인 예약이 있으면 탈퇴 거절 | 5.4 | A |
 | 19 | `birth_date` | 유지한다(ERD에 NOT NULL) | 3.1, 4.2, 5 | A |
+| 20 | 취소 시 적립 포인트 | 회수할 적립분이 없다. 적립은 체크아웃 다음날이고(14번) 취소는 체크인 전날까지만 되므로(13번), 취소할 수 있는 예약에는 적립 내역이 없다. 결제와 취소를 반복해도 포인트가 쌓이지 않는다. (2026-12-04 확정) | 9.4, 11.2 | D |
 | 21 | 편의시설 데이터 | `FEATURE` 행은 `db/01_schema.sql`로 관리하고 API로는 만들거나 고치지 않는다. 선택할 수 있는 목록을 주는 `GET /api/features`(6.4)는 1차 목록에 없던 추가 API다 | 6.4 | B |
 | 22 | 숙소·객실 이미지 | 각각 최대 10장. ERD에 순서나 대표 컬럼이 없으므로 id 오름차순 첫 번째 이미지를 대표(`thumbnailUrl`)로 쓴다. 수정은 목록 전체 교체(12.4와 같은 방식) | 6, 7, 8 | B |
 | 23 | 편의시설 필터와 식별자 | 요청과 필터는 `featureId`(숫자)로 받는다. 숙소 목록은 숙소 편의시설로만 거르고, 여러 개를 보내면 모두 가진 숙소만(AND) 포함한다. 객실용 id를 보내면 400 `INVALID_FEATURE`. 수정은 목록 전체 교체 | 6.1, 7, 8 | B |
@@ -165,7 +166,7 @@
 | 예약 | 404 | `RESERVATION_NOT_FOUND` | 예약이 없음 |
 | 예약 | 409 | `ROOM_NOT_AVAILABLE` | 판매 중지된 객실 |
 | 예약 | 409 | `RESERVATION_DATE_CONFLICT` | 같은 객실에 날짜가 겹치는 예약이 있음 |
-| 예약 | 409 | `RESERVATION_ALREADY_CANCELLED` | 이미 취소된 예약 |
+| 예약 | 409 | `RESERVATION_ALREADY_CANCELLED` | 이미 취소됐거나 만료된(`FAILED`) 예약 |
 | 예약 | 409 | `CANCEL_PERIOD_EXPIRED` | 취소 가능 시점이 지남 |
 | 호스트 차단 | 400 | `BLOCK_NOT_ALLOWED` | 자기 자신, GUEST 가 아닌 회원, 탈퇴·없는 회원, 내 숙소에 예약한 적 없는 회원 |
 | 호스트 차단 | 403 | `BLOCKED_BY_HOST` | 숙소 주인이 차단한 게스트의 예약. 메시지는 차단 사실을 드러내지 않는다 |
@@ -199,13 +200,13 @@
 | `payment.method` | `method` | `CARD`, `BANK_TRANSFER`, `KAKAO_PAY` |
 | `users.role` | `role` | `GUEST`, `HOST`, `ADMIN` |
 | `social_user.provider` | `socialProviders` | `KAKAO`, `GOOGLE` |
-| `reservation.status` | `status` | `PENDING`, `CONFIRMED`, `CANCELLED` |
+| `reservation.status` | `status` | `PENDING`, `CONFIRMED`, `CANCELLED`, `FAILED` |
 | `payment.status` | `status` | `READY`, `PAID`, `FAILED`, `CANCELLED` |
 | `point_history.type` | `type` | `EARN`, `USE`, `REFUND` |
 | `feature.category` | `category` | `AMENITY`, `FACILITY`, `SERVICE` |
 | `feature.target` | `target` | `ACCOMMODATION`, `ROOM` |
 
-`feature`의 두 값은 11/24 수정 ERD에서 가져왔다. 소셜 로그인 URL의 `{provider}`만 소문자(`kakao`, `google`)다. Spring Security의 등록 ID를 그대로 쓰기 때문이다.
+`feature`의 두 값은 11/24 수정 ERD에서 가져왔다. `reservation.status`의 `FAILED`는 기한 안에 결제하지 않아 만료된 예약이며 12/04에 추가했다(0-1의 12번). 소셜 로그인 URL의 `{provider}`만 소문자(`kakao`, `google`)다. Spring Security의 등록 ID를 그대로 쓰기 때문이다.
 
 ## 2. 엔드포인트 요약
 
@@ -1072,13 +1073,13 @@ Set-Cookie: refreshToken=eyJhbGciOiJIUzI1NiJ9...; Path=/api/auth; Max-Age=120960
 
 ## 9. 예약
 
-예약 상태는 세 가지다. 생성하면 `PENDING`, 결제하면 `CONFIRMED`, 취소하거나 결제 기한이 지나면 `CANCELLED`가 된다.
+예약 상태는 네 가지다. 생성하면 `PENDING`, 결제하면 `CONFIRMED`, 취소하면 `CANCELLED`, 결제 기한이 지나면 `FAILED`가 된다.
 
 ### 9.1 예약 생성
 
 `POST /api/reservations` · 권한: GUEST
 
-결제 대기(`PENDING`) 상태의 예약을 만든다. 생성 후 10분 안에 10.1로 결제해야 확정된다.
+결제 대기(`PENDING`) 상태의 예약을 만든다. 생성 후 10분 안에 10.1로 결제해야 확정되고, 결제하지 않으면 `FAILED`가 된다(0-1의 12번).
 
 **요청 본문**
 
@@ -1102,6 +1103,7 @@ Set-Cookie: refreshToken=eyJhbGciOiJIUzI1NiJ9...; Path=/api/auth; Max-Age=120960
 
 - 금액: `totalPrice`는 요청으로 받지 않고 서버가 계산해 저장한다. 식은 `price × 박 수 + extraPersonFee × 초과 인원 × 박 수`이고, 초과 인원은 `guestCount − standardCapacity`(0 미만이면 0)이다. 위 예시는 `120000 × 2 + 20000 × 1 × 2 = 280000`이다.
 - 중복 방지: 같은 객실의 PENDING 또는 CONFIRMED 예약 중 `기존.check_in < 요청.checkOut AND 기존.check_out > 요청.checkIn`인 것이 있으면 거절한다. 검사와 저장 사이에 다른 요청이 끼어들지 못하게 락을 건다.
+- 만료: 기한까지 결제하지 않은 예약은 서버가 `FAILED`로 바꾼다. `FAILED` 예약은 위 중복 검사에 걸리지 않으므로 같은 날짜를 다시 예약할 수 있다.
 
 **응답 201** `data`
 
@@ -1111,7 +1113,7 @@ Set-Cookie: refreshToken=eyJhbGciOiJIUzI1NiJ9...; Path=/api/auth; Max-Age=120960
 | `status` | enum | 항상 `PENDING` |
 | `totalPrice` | int | 서버가 계산한 총 금액 |
 | `nights` | int | 박 수 |
-| `paymentDeadline` | datetime | 이 시각까지 결제하지 않으면 자동 취소 |
+| `paymentDeadline` | datetime | 이 시각까지 결제하지 않으면 예약이 `FAILED`가 된다 |
 
 ```json
 {
@@ -1138,7 +1140,7 @@ Set-Cookie: refreshToken=eyJhbGciOiJIUzI1NiJ9...; Path=/api/auth; Max-Age=120960
 
 | 이름 | 타입 | 필수 | 설명 |
 |---|---|---|---|
-| `status` | enum | 선택 | `PENDING`, `CONFIRMED`, `CANCELLED` 중 하나만 조회 |
+| `status` | enum | 선택 | `PENDING`, `CONFIRMED`, `CANCELLED`, `FAILED` 중 하나만 조회 |
 | `page`, `size` | int | 선택 | 1.3 참고 |
 
 **응답 200** `data.content[]`
@@ -1258,11 +1260,11 @@ Set-Cookie: refreshToken=eyJhbGciOiJIUzI1NiJ9...; Path=/api/auth; Max-Age=120960
 
 **처리 규칙**
 
-- PENDING 또는 CONFIRMED 예약만 취소할 수 있다.
+- PENDING 또는 CONFIRMED 예약만 취소할 수 있다. 이미 취소됐거나 만료된(`FAILED`) 예약은 409 `RESERVATION_ALREADY_CANCELLED`다.
 - 체크인 전날까지만 취소할 수 있다.
 - 예약을 `CANCELLED`로 바꾸고 `cancelledAt`을 기록한다.
 - CONFIRMED였다면 결제를 `CANCELLED`로 바꾸고, 사용한 포인트를 돌려주고 `REFUND` 내역을 남긴다. 이 과정은 한 트랜잭션으로 처리한다.
-- 이 결제로 적립된 포인트는 회수하지 않는다(가정 20).
+- 회수할 적립 포인트는 없다. 적립은 체크아웃 다음날이라 취소할 수 있는 시점에는 적립 내역이 없다(0-1의 14번, 20번).
 
 **응답 200** `data`
 
@@ -1299,7 +1301,7 @@ Set-Cookie: refreshToken=eyJhbGciOiJIUzI1NiJ9...; Path=/api/auth; Max-Age=120960
 
 | 이름 | 타입 | 필수 | 설명 |
 |---|---|---|---|
-| `status` | enum | 선택 | `PENDING`, `CONFIRMED`, `CANCELLED` 중 하나만 조회 |
+| `status` | enum | 선택 | `PENDING`, `CONFIRMED`, `CANCELLED`, `FAILED` 중 하나만 조회 |
 | `roomId` | long | 선택 | 이 객실의 예약만 조회 |
 | `page`, `size` | int | 선택 | 1.3 참고 |
 
@@ -1328,7 +1330,7 @@ Set-Cookie: refreshToken=eyJhbGciOiJIUzI1NiJ9...; Path=/api/auth; Max-Age=120960
 
 `POST /api/reservations/{id}/payments` · 권한: 본인
 
-PENDING 예약을 결제하고 예약을 확정한다.
+PENDING 예약을 결제하고 예약을 확정한다. 결제 기한(생성 후 10분)이 지난 예약은 `FAILED`라서 결제할 수 없다(409 `RESERVATION_NOT_PAYABLE`).
 
 **요청 본문**
 
@@ -1349,7 +1351,7 @@ PENDING 예약을 결제하고 예약을 확정한다.
 1. 결제 금액 `amount`는 `totalPrice − usePoint`로 서버가 계산한다. 요청으로 받지 않는다.
 2. `usePoint`만큼 포인트를 차감하고 사용 내역을 남긴다. 동시에 들어온 요청이 같은 잔액을 두 번 쓰지 못하게 락을 건다.
 3. 결제를 `PAID`로 저장하고 예약을 `CONFIRMED`로 바꾼다.
-4. `amount`의 5%를 포인트로 적립하고 내역을 남긴다. 소수점 이하는 버린다.
+4. 포인트는 이때 적립하지 않는다. `amount`의 5%(소수점 이하 버림)를 체크아웃 다음날 11:00에 적립하고 내역을 남긴다(0-1의 14번). 그 전에 예약이 취소되면 적립하지 않는다.
 
 **응답 201** `data`
 
@@ -1362,7 +1364,7 @@ PENDING 예약을 결제하고 예약을 확정한다.
 | `status` | enum | 항상 `PAID` |
 | `amount` | int | 실제 결제 금액 |
 | `usedPoint` | int | 사용한 포인트 |
-| `earnedPoint` | int | 적립된 포인트 |
+| `earnedPoint` | int | 적립될 예정인 포인트(`amount`의 5%). 실제 적립은 체크아웃 다음날 11:00 |
 | `paidAt` | datetime | 결제 일시 |
 
 ```json
@@ -1382,7 +1384,7 @@ PENDING 예약을 결제하고 예약을 확정한다.
 }
 ```
 
-`usedPoint`와 `earnedPoint`는 `PAYMENT`에 컬럼이 없어 이 예약의 `POINT_HISTORY`에서 읽는다(가정 15).
+`usedPoint`는 `PAYMENT`에 컬럼이 없어 이 예약의 `POINT_HISTORY`에서 읽는다(가정 15). `earnedPoint`는 결제 시점에 적립 내역이 없으므로 `amount`에서 계산한다.
 
 **에러**: 400 `INVALID_INPUT`, 400 `INVALID_POINT_AMOUNT`, 401 `UNAUTHORIZED`, 403 `RESERVATION_ACCESS_DENIED`, 404 `RESERVATION_NOT_FOUND`, 409 `RESERVATION_NOT_PAYABLE`, 409 `INSUFFICIENT_POINT`, 500 `POINT_HISTORY_ALREADY_EXISTS`, 500 `POINT_NOT_FOUND`
 
@@ -1429,7 +1431,7 @@ PENDING 예약을 결제하고 예약을 확정한다.
 
 ## 11. 포인트
 
-적립, 사용, 환불은 전용 API 없이 결제(10.1)와 예약 취소(9.4) 안에서 처리한다. 여기에는 조회 API만 있다.
+사용과 환불은 전용 API 없이 결제(10.1)와 예약 취소(9.4) 안에서 처리한다. 적립은 체크아웃 다음날 11:00에 서버가 처리한다(0-1의 14번). 여기에는 조회 API만 있다.
 
 ### 11.1 포인트 잔액 조회
 
@@ -1465,7 +1467,7 @@ PENDING 예약을 결제하고 예약을 확정한다.
 
 | 값 | 의미 | 잔액 변화 |
 |---|---|---|
-| `EARN` | 결제 적립 | 증가 |
+| `EARN` | 체크아웃 후 적립(결제 금액의 5%) | 증가 |
 | `USE` | 결제에 사용 | 감소 |
 | `REFUND` | 예약 취소로 사용분 환불 | 증가 |
 
@@ -1842,6 +1844,6 @@ soft delete다. 삭제한 리뷰는 목록과 평균 평점 계산에서 빠진�
 |---|---|
 | A 임재상 | 가입 입력 규칙(가정 6) |
 | B 김진형 | 지역 값(가정 8). 목록 정렬 옵션(가정 10) |
-| C 천승혁 | 금액 계산식(가정 11). PENDING 만료 시간(가정 12). 취소 가능 시점(가정 13). `PAYMENT.used_point` 컬럼 추가 여부(가정 15) |
-| D 최건 | 취소 시 적립 포인트 처리(가정 20) |
+| C 천승혁 | 금액 계산식(가정 11). 취소 가능 시점(가정 13). `PAYMENT.used_point` 컬럼 추가 여부(가정 15) |
+| D 최건 | 탈퇴한 회원의 포인트 적립(가정 34) |
 | 전원 | `address_detail` 필수 여부(가정 9). `room.grade`, `payment.method` 값 확정(가정 7) |
