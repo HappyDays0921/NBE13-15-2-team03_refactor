@@ -54,7 +54,7 @@ public class PaymentService {
 
         //10분이 지나 Reservation 무효화 및 Payment 무효화(기록을 위하여 저장)
         Long minutes = ChronoUnit.MINUTES.between(createdAt,paidAt);
-        if(minutes>10){
+        if(minutes>Reservation.PAYMENT_TIMEOUT.toMinutes()){
             reservation.setStatus(Status.FAILED);
             Payment payment = new Payment(
                     reservation,

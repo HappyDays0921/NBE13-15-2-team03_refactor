@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -115,4 +116,11 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
               and r.user.id = :guestId
             """)
     boolean existsByHostIdAndGuestId(@Param("hostId") Long hostId, @Param("guestId") Long guestId);
+
+    @Query("""
+            select r.id from Reservation r
+            where r.status = com.kdt.reservation.reservation.Status.PENDING
+            and r.created_at < :threshold
+            """)
+    List<Long> findExpiredPendingIds(@Param("threshold") LocalDateTime threshold);
 }
