@@ -57,11 +57,12 @@ export interface ChatPush {
 export type ChatMessageCursor = { before: number; after?: never } | { after: number; before?: never }
 
 export const CHAT_ROOMS_KEY = ['chat-rooms']
+export const CHAT_MESSAGES_KEY = ['chat-messages']
 export const CHAT_MESSAGE_MAX = 500
 const ROOMS_SIZE = 100
 
 export const chatRoomKey = (roomId: number) => ['chat-room', roomId]
-export const chatMessagesKey = (roomId: number) => ['chat-messages', roomId]
+export const chatMessagesKey = (roomId: number) => [...CHAT_MESSAGES_KEY, roomId]
 
 export const openChatRoom = (accommodationId: number) =>
   api.post<ChatRoomOpened>('/api/chat-rooms', { body: { accommodationId } })
