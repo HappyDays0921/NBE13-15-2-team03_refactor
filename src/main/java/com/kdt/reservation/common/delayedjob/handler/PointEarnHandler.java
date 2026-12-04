@@ -2,6 +2,7 @@ package com.kdt.reservation.common.delayedjob.handler;
 
 import com.kdt.reservation.common.delayedjob.DelayedJobHandler;
 import com.kdt.reservation.common.delayedjob.JobType;
+import com.kdt.reservation.point.PointEarnPolicy;
 import com.kdt.reservation.point.PointHistoryRepository;
 import com.kdt.reservation.point.PointService;
 import com.kdt.reservation.point.PointType;
@@ -13,7 +14,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Clock;
 import java.time.LocalDate;
 
 @Slf4j
@@ -23,7 +23,7 @@ public class PointEarnHandler implements DelayedJobHandler {
     private final PointHistoryRepository pointHistoryRepository;
     private final PointService pointService;
     private final ReservationRepository reservationRepository;
-    private final Clock clock;
+    private final PointEarnPolicy pointEarnPolicy;
 
     @Override
     public JobType type() {
@@ -45,7 +45,6 @@ public class PointEarnHandler implements DelayedJobHandler {
         Long userId = reservation.getUser().getId();
         LocalDate checkOutDate = reservation.getCheck_out_date();
         Status status = reservation.getStatus();
-        LocalDate now = LocalDate.now(this.clock);
 
         boolean alreadyEarn = this.pointHistoryRepository
                 .existsByReservationIdAndPointType(reservation.getId(), PointType.EARN);
@@ -54,7 +53,6 @@ public class PointEarnHandler implements DelayedJobHandler {
             return;
         }
 
-
         //다시한번 Status가 confirmed인지 확인
         if(status != Status.CONFIRMED){
             log.warn("reservation Status mismatch");
@@ -62,11 +60,9 @@ public class PointEarnHandler implements DelayedJobHandler {
         }
 
         //체크하는 당일이 checkOutDate +1 인지 확인
-        if(!checkOutDate.plusDays(1).equals(now)){
-            log.warn("checkOutDate mismatch");
+        if (!this.pointEarnPolicy.isEarnable(checkOutDate)) {
             return;
         }
-
 
         pointService.earn(reservation);
 

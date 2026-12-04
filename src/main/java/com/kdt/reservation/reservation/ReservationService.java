@@ -2,8 +2,6 @@ package com.kdt.reservation.reservation;
 
 import com.kdt.reservation.accommodation.Accommodation;
 import com.kdt.reservation.accommodation.AccommodationRepository;
-import com.kdt.reservation.common.delayedjob.DelayedJobScheduler;
-import com.kdt.reservation.common.delayedjob.JobType;
 import com.kdt.reservation.common.exception.BusinessException;
 import com.kdt.reservation.common.exception.ErrorCode;
 import com.kdt.reservation.common.response.ApiResponse;
@@ -20,6 +18,7 @@ import com.kdt.reservation.user.Role;
 import com.kdt.reservation.user.UserRepository;
 import com.kdt.reservation.user.Users;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -45,7 +44,7 @@ public class ReservationService {
     private final PointService pointService;
     private final AccommodationRepository accommodationRepository;
     private final HostBlockService hostBlockService; // 임재상 추가 - 호스트 차단 서비스
-    private final DelayedJobScheduler delayedJobScheduler;
+    private final ApplicationEventPublisher applicationEventPublisher;
 
 
     //9.1 예약 생성
@@ -92,7 +91,7 @@ public class ReservationService {
                 request.checkInDate(), request.checkOutDate(), createtime);
 
         Reservation saved = this.reservationRepository.save(reservation);
-        this.delayedJobScheduler.schedule(JobType.RESERVATION_EXPIRE, saved.getId(), Instant.now(this.clock).plus(Reservation.PAYMENT_TIMEOUT));
+        this.applicationEventPublisher.publishEvent(new ReservationCreatedEvent(saved.getId()));
         CreateReservationResponse dto = CreateReservationResponse.from(saved, nights, deadline);
         return ApiResponse.created(dto);
 

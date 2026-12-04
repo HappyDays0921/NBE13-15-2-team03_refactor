@@ -123,4 +123,16 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
             and r.created_at < :threshold
             """)
     List<Long> findExpiredPendingIds(@Param("threshold") LocalDateTime threshold);
+
+    @Query("""
+            select r from Reservation r
+            where r.status = com.kdt.reservation.reservation.Status.CONFIRMED
+            and r.check_out_date < :today
+            and not exists (
+                        select 1 from PointHistory ph
+                        where ph.reservation = r
+                        and ph.pointType = com.kdt.reservation.point.PointType.EARN
+                        )
+            """)
+    List<Reservation> findPointEarnTargets(@Param("today") LocalDate today);
 }

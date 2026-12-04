@@ -8,6 +8,7 @@ import com.kdt.reservation.reservation.Reservation;
 import com.kdt.reservation.reservation.ReservationRepository;
 import com.kdt.reservation.reservation.Status;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,6 +22,7 @@ public class PaymentService {
     private final ReservationRepository reservationRepository;
     private final PointService pointService;
     private final PointHistoryRepository pointHistoryRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
     public ApiResponse<PaymentResponse> executePay(Long reservationId,Long userId, PaymentRequest request){
@@ -79,6 +81,8 @@ public class PaymentService {
         this.paymentRepository.save(payment);
         //예약을 CONFIRMED로 저장
         reservation.setStatus(Status.CONFIRMED);
+
+        eventPublisher.publishEvent(new PaymentCompletedEvent(reservation.getId(), reservation.getCheck_out_date()));
 
         //4.포인트 생성 5%
         //reservation의 id를 통해 PointHistory를 조회하여 (할인 전 가격 - 포인트)
