@@ -1,6 +1,7 @@
 package com.kdt.reservation.room;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -27,4 +28,13 @@ public interface RoomImageRepository extends JpaRepository<RoomImage, Long> {
      */
     @Query("select i from RoomImage i where i.room.accommodation.id = :accommodationId and i.room.deleted_at is null order by i.id asc")
     List<RoomImage> findByAccommodationId(@Param("accommodationId") Long accommodationId);
+
+    // 객실 하나의 이미지 주소를 id 오름차순으로 가져온다. 첫 번째가 대표 이미지다. (명세 8.2 응답)
+    @Query("select i.url from RoomImage i where i.room.id = :roomId order by i.id asc")
+    List<String> findUrlsByRoomId(@Param("roomId") Long roomId);
+
+    // 객실의 이미지를 모두 지운다. 수정에서 이미지 목록을 통째로 교체할 때 쓴다. (명세 8.2)
+    @Modifying
+    @Query("delete from RoomImage i where i.room.id = :roomId")
+    int deleteAllByRoomId(@Param("roomId") Long roomId);
 }
