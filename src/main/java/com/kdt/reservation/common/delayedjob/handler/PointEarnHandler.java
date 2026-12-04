@@ -4,6 +4,7 @@ import com.kdt.reservation.common.delayedjob.DelayedJobHandler;
 import com.kdt.reservation.common.delayedjob.JobType;
 import com.kdt.reservation.point.PointEarnPolicy;
 import com.kdt.reservation.point.PointHistoryRepository;
+import com.kdt.reservation.point.PointRepository;
 import com.kdt.reservation.point.PointService;
 import com.kdt.reservation.point.PointType;
 import com.kdt.reservation.reservation.Reservation;
@@ -21,6 +22,7 @@ import java.time.LocalDate;
 @RequiredArgsConstructor
 public class PointEarnHandler implements DelayedJobHandler {
     private final PointHistoryRepository pointHistoryRepository;
+    private final PointRepository pointRepository;
     private final PointService pointService;
     private final ReservationRepository reservationRepository;
     private final PointEarnPolicy pointEarnPolicy;
@@ -59,8 +61,13 @@ public class PointEarnHandler implements DelayedJobHandler {
             return;
         }
 
-        //체크하는 당일이 checkOutDate +1 인지 확인
+        //적립 시각이 지났는지 확인
         if (!this.pointEarnPolicy.isEarnable(checkOutDate)) {
+            return;
+        }
+
+        if (!this.pointRepository.existsByUserId(userId)) {
+            log.error("can not find point. reservationId={}, userId={}", targetId, userId);
             return;
         }
 
