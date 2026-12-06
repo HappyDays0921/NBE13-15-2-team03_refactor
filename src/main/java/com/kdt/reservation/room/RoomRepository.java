@@ -1,7 +1,9 @@
 package com.kdt.reservation.room;
 
 import com.kdt.reservation.reservation.Status;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -93,4 +95,13 @@ public interface RoomRepository extends JpaRepository<Room,Long> {
     boolean existsActiveReservation(@Param("roomId") Long roomId,
                                     @Param("statuses") List<Status> statuses,
                                     @Param("today") LocalDate today);
+
+
+
+    /**
+     * [동시접속 차단 - 천승혁 추가] 이 객실을 조회하는 GUEST/HOST 구분없이 락 (api-spec 9.1)
+     *
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<Room> findWithLockById(Long id);
 }
