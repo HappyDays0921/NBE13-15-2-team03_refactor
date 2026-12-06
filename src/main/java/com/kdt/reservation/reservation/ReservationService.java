@@ -52,7 +52,8 @@ public class ReservationService {
     public ApiResponse<CreateReservationResponse> create(CreateReservationRequest request, Long userId) {
         //방 찾기
         //방이 없는경우 ROOM_NOT_FOUND 예외처리 (예외 아직 미구현상태, 이름 수정 필요)
-        Room room = this.roomRepository.findById(request.roomId())
+        //roomId로 접근에 락을 겁니다
+        Room room = this.roomRepository.findWithLockById(request.roomId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.ROOM_NOT_FOUND));
         //삭제된 방인경우 deleted_at 값이 존재하므로 null이 아니면 ROOM_NOT_AVAILABLE
         if (room.getDeleted_at() != null)
@@ -151,7 +152,8 @@ public class ReservationService {
     @Transactional
     public ApiResponse<ReservationCancelledResponse> cancel(Long reservationId, Long userId) {
         //1.예약을 검색
-        Reservation reservation = this.reservationRepository.findById(reservationId)
+        //GUEST가 예약을 하는 과정에서 HOST가 취소하는 문제 방지
+        Reservation reservation = this.reservationRepository.findWithLockById(reservationId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.RESERVATION_NOT_FOUND));
         //2.해당 예약에서 유저id와 현재 userId 비교 (UNAUTHORIZED 대신 RESERVATION_ACCESS_DENEID)
         if (!reservation.getUser().getId().equals(userId))
