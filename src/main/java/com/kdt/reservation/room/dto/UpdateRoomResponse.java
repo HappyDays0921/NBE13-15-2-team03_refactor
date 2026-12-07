@@ -8,6 +8,7 @@ import com.kdt.reservation.room.RoomGrade;
 import java.time.LocalDateTime;
 import java.util.List;
 
+// 사용 API: PATCH /api/rooms/{roomId} (변경 전 이름: RoomUpdateResponse)
 // 객실 수정 응답 (명세 8.2). 숙소 상세(6.2)의 객실 필드에 accommodationId 와 updatedAt 을 더한 모양이다.
 public record UpdateRoomResponse(
         Long roomId,

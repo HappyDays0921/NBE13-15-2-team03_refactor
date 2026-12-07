@@ -8,6 +8,7 @@ import jakarta.validation.constraints.Size;
 
 import java.util.List;
 
+// 사용 API: POST /api/accommodations (변경 전 이름: AccommodationCreateRequest)
 // 숙소 등록 요청 (명세 7.2). 호스트는 요청으로 받지 않고 토큰의 회원으로 저장한다.
 public record CreateAccommodationRequest(
         @NotBlank

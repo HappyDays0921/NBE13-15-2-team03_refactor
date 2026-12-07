@@ -10,6 +10,7 @@ import jakarta.validation.constraints.Size;
 
 import java.util.List;
 
+// 사용 API: PATCH /api/rooms/{roomId} (변경 전 이름: RoomUpdateRequest)
 // 객실 수정 요청 (명세 8.2)
 // 모든 필드가 선택이다. 보내지 않은 필드는 null 로 들어오고 null 은 "수정 안 함"이다.
 // "1개 이상은 보내야 한다"는 규칙은 서비스에서 isEmpty() 로 검사한다.

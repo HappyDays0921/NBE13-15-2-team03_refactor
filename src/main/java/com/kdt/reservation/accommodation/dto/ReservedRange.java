@@ -4,6 +4,7 @@ import com.kdt.reservation.reservation.Reservation;
 
 import java.time.LocalDate;
 
+// 사용 API: GET /api/accommodations/{id}/reserved-dates (변경 전 이름: reservedRanges)
 public record ReservedRange(
         LocalDate checkInDate,
         LocalDate checkOutDate

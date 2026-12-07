@@ -6,6 +6,7 @@ import com.kdt.reservation.reservation.ReservationStatus;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
+// 사용 API: GET /api/accommodations/{id}/reservations (변경 전 이름: ReservedListResponse)
 //숙소의 예약목록 응답 DTO
 public record AccommodationReservationResponse(
         Long reservationId,

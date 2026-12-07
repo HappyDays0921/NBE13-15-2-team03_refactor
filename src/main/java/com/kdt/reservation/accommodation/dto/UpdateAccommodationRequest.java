@@ -9,6 +9,7 @@ import jakarta.validation.constraints.Size;
 
 import java.util.List;
 
+// 사용 API: PATCH /api/accommodations/{id} (변경 전 이름: AccommodationUpdateRequest)
 // 숙소 수정 요청 (명세 7.3)
 // 모든 필드가 선택이다. 보내지 않은 필드는 null 로 들어오고 null 은 "수정 안 함"이다.
 // 검증 어노테이션은 값이 null 이면 검사하지 않으므로 보낸 필드만 검사된다.

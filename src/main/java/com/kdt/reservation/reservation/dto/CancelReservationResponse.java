@@ -5,6 +5,7 @@ import com.kdt.reservation.reservation.ReservationStatus;
 
 import java.time.LocalDateTime;
 
+// 사용 API: POST /api/reservations/{id}/cancel (변경 전 이름: ReservationCancelledResponse)
 public record CancelReservationResponse(
         Long reservationId,
         ReservationStatus status,

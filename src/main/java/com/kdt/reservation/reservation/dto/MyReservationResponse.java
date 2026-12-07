@@ -6,6 +6,7 @@ import com.kdt.reservation.reservation.ReservationStatus;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
+// 사용 API: GET /api/reservations/me (변경 전 이름: MyReservationListResponse)
 public record MyReservationResponse(
         Long reservationId,
         ReservationStatus status,

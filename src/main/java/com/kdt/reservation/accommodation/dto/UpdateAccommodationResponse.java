@@ -7,6 +7,7 @@ import com.kdt.reservation.accommodation.dto.AccommodationDetailResponse.Feature
 import java.time.LocalDateTime;
 import java.util.List;
 
+// 사용 API: PATCH /api/accommodations/{id} (변경 전 이름: AccommodationUpdateResponse)
 // 숙소 수정 응답 (명세 7.3). 필드 뜻은 숙소 상세(6.2)와 같다.
 public record UpdateAccommodationResponse(
         Long accommodationId,

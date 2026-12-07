@@ -9,6 +9,7 @@ import jakarta.validation.constraints.Size;
 
 import java.util.List;
 
+// 사용 API: POST /api/accommodations/{id}/rooms (변경 전 이름: RoomCreateRequest)
 // 객실 등록 요청 (명세 8.1). 숙소는 요청 본문이 아니라 주소의 숙소 id 로 정한다.
 public record CreateRoomRequest(
         @NotBlank
