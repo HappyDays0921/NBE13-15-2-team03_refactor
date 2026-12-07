@@ -1,14 +1,19 @@
 package com.kdt.reservation.review;
 
 import com.kdt.reservation.accommodation.AccommodationRepository;
-import com.kdt.reservation.accommodation.AccommodationReviewListResponse;
-import com.kdt.reservation.accommodation.AccommodationReviewResponse;
+import com.kdt.reservation.accommodation.dto.AccommodationReviewListResponse;
+import com.kdt.reservation.accommodation.dto.AccommodationReviewResponse;
 import com.kdt.reservation.common.exception.BusinessException;
 import com.kdt.reservation.common.exception.ErrorCode;
 import com.kdt.reservation.common.response.PageResponse;
 import com.kdt.reservation.reservation.Reservation;
 import com.kdt.reservation.reservation.ReservationService;
-import com.kdt.reservation.reservation.Status;
+import com.kdt.reservation.reservation.ReservationStatus;
+import com.kdt.reservation.review.dto.CreateReviewRequest;
+import com.kdt.reservation.review.dto.CreateReviewResponse;
+import com.kdt.reservation.review.dto.MyReviewResponse;
+import com.kdt.reservation.review.dto.UpdateReviewRequest;
+import com.kdt.reservation.review.dto.UpdateReviewResponse;
 import com.kdt.reservation.user.UserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -19,7 +24,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
-import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -76,7 +80,7 @@ public class ReviewService {
             throw new BusinessException(ErrorCode.RESERVATION_ACCESS_DENIED);
         }
 
-        if (!reservation.getStatus().equals(Status.CONFIRMED)
+        if (!reservation.getStatus().equals(ReservationStatus.CONFIRMED)
                 || reservation.getCheck_out_date().isAfter(LocalDate.now())) {
             throw new BusinessException(ErrorCode.REVIEW_NOT_ALLOWED);
         }

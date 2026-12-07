@@ -45,7 +45,7 @@ public class ChatService {
     // 문의하기: 이 숙소에 내 방이 있으면 그 방, 없으면 새로 (get-or-create)
     // 트랜잭션 없음 (위 설명 참고)
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    public ChatRoomOpenResponse open(Long userId, ChatRoomOpenRequest request) {
+    public OpenChatRoomResponse open(Long userId, OpenChatRoomRequest request) {
         Users guest = userService.findActiveUser(userId);
         Accommodation accommodation = accommodationRepository.findActiveById(request.accommodationId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.ACCOMMODATION_NOT_FOUND));
@@ -56,17 +56,17 @@ public class ChatService {
 
         Optional<ChatRoom> existing = chatRoomRepository.findByAccommodationAndGuest(accommodation.getId(), userId);
         if (existing.isPresent()) {
-            return new ChatRoomOpenResponse(existing.get().getId(), false);
+            return new OpenChatRoomResponse(existing.get().getId(), false);
         }
 
         try {
             ChatRoom saved = chatRoomRepository.saveAndFlush(ChatRoom.create(accommodation, guest));
-            return new ChatRoomOpenResponse(saved.getId(), true);
+            return new OpenChatRoomResponse(saved.getId(), true);
         } catch (DataIntegrityViolationException e) {
             // 거의 같은 순간에 다른 요청이 먼저 만들었다 → 그 방을 돌려준다
             ChatRoom created = chatRoomRepository.findByAccommodationAndGuest(accommodation.getId(), userId)
                     .orElseThrow(() -> e);
-            return new ChatRoomOpenResponse(created.getId(), false);
+            return new OpenChatRoomResponse(created.getId(), false);
         }
     }
 
@@ -135,7 +135,7 @@ public class ChatService {
 
     // 메시지 보내기
     @Transactional
-    public ChatMessageResponse send(Long userId, Long roomId, ChatMessageSendRequest request) {
+    public ChatMessageResponse send(Long userId, Long roomId, SendChatMessageRequest request) {
         ChatRoom room = getMyRoom(roomId, userId);
 
         ErrorCode reason = sendBlockReason(room, userId, isBlockedInRoom(room, userId));
@@ -161,7 +161,7 @@ public class ChatService {
 
     // 읽음 처리: 지금보다 클 때만 바뀐다 (쿼리가 처리)
     @Transactional
-    public void read(Long userId, Long roomId, ChatReadRequest request) {
+    public void read(Long userId, Long roomId, ReadChatRequest request) {
         ChatRoom room = getMyRoom(roomId, userId);
         Long messageId = request.lastReadMessageId();
         if (!chatMessageRepository.existsInRoom(messageId, roomId)) {

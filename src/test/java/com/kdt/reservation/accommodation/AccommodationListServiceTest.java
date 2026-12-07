@@ -2,12 +2,12 @@ package com.kdt.reservation.accommodation;
 
 import com.kdt.reservation.accommodation.dto.AccommodationSearchCondition;
 import com.kdt.reservation.accommodation.dto.AccommodationSummaryResponse;
-import com.kdt.reservation.feature.Feature;
-import com.kdt.reservation.feature.FeatureTarget;
 import com.kdt.reservation.common.exception.BusinessException;
 import com.kdt.reservation.common.exception.ErrorCode;
+import com.kdt.reservation.feature.Feature;
 import com.kdt.reservation.feature.FeatureRepository;
-import com.kdt.reservation.reservation.Status;
+import com.kdt.reservation.feature.FeatureTarget;
+import com.kdt.reservation.reservation.ReservationStatus;
 import com.kdt.reservation.review.ReviewService;
 import com.kdt.reservation.review.ReviewSummary;
 import com.kdt.reservation.room.RoomFeatureRepository;
@@ -44,7 +44,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 class AccommodationListServiceTest {
 
     private static final Pageable DEFAULT_PAGE = PageRequest.of(0, 20);
-    private static final List<Status> ACTIVE_STATUSES = List.of(Status.PENDING, Status.CONFIRMED);
+    private static final List<ReservationStatus> ACTIVE_STATUSES = List.of(ReservationStatus.PENDING, ReservationStatus.CONFIRMED);
 
     @Mock
     private AccommodationRepository accommodationRepository;
@@ -208,14 +208,14 @@ class AccommodationListServiceTest {
                 any(), any(), any(), anyBoolean(), any(), any(), any(), any()))
                 .willReturn(emptyPage);
         AccommodationSearchCondition condition = new AccommodationSearchCondition(
-                "BUSAN", Type.HOTEL, List.of(1L, 2L, 1L), 50000, 200000, 2,
+                "BUSAN", AccommodationType.HOTEL, List.of(1L, 2L, 1L), 50000, 200000, 2,
                 checkIn, checkOut, AccommodationSort.PRICE_ASC);
 
         Page<AccommodationSummaryResponse> result = accommodationService.getList(condition, secondPage);
 
         assertThat(result.getContent()).isEmpty();
         verify(accommodationSearchRepository).searchIdsPriceAsc(
-                "BUSAN", Type.HOTEL, true, List.of(1L, 2L), 2L, true,
+                "BUSAN", AccommodationType.HOTEL, true, List.of(1L, 2L), 2L, true,
                 50000, 200000, 2, true, checkIn, checkOut, ACTIVE_STATUSES, secondPage);
         // 결과가 없으면 추가 조회를 하지 않는다
         verify(accommodationRepository, never()).findAllById(any());
@@ -233,7 +233,7 @@ class AccommodationListServiceTest {
         Accommodation accommodation = new Accommodation();
         accommodation.setId(id);
         accommodation.setName(name);
-        accommodation.setType(Type.HOTEL);
+        accommodation.setType(AccommodationType.HOTEL);
         accommodation.setRegion("BUSAN");
         accommodation.setAddress("부산 해운대구 해운대해변로 100");
         return accommodation;

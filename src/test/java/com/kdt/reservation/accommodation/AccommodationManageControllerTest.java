@@ -1,16 +1,16 @@
 package com.kdt.reservation.accommodation;
 
-import com.kdt.reservation.accommodation.dto.AccommodationCreateRequest;
-import com.kdt.reservation.accommodation.dto.AccommodationCreateResponse;
 import com.kdt.reservation.accommodation.dto.AccommodationDetailResponse.FeatureInfo;
-import com.kdt.reservation.accommodation.dto.AccommodationUpdateRequest;
-import com.kdt.reservation.accommodation.dto.AccommodationUpdateResponse;
+import com.kdt.reservation.accommodation.dto.CreateAccommodationRequest;
+import com.kdt.reservation.accommodation.dto.CreateAccommodationResponse;
 import com.kdt.reservation.accommodation.dto.MyAccommodationResponse;
-import com.kdt.reservation.feature.FeatureCategory;
+import com.kdt.reservation.accommodation.dto.UpdateAccommodationRequest;
+import com.kdt.reservation.accommodation.dto.UpdateAccommodationResponse;
 import com.kdt.reservation.common.exception.BusinessException;
 import com.kdt.reservation.common.exception.ErrorCode;
 import com.kdt.reservation.config.JacksonConfig;
 import com.kdt.reservation.config.PageableConfig;
+import com.kdt.reservation.feature.FeatureCategory;
 import com.kdt.reservation.review.ReviewService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -81,7 +81,7 @@ class AccommodationManageControllerTest {
     @DisplayName("내 숙소 목록 조회 성공 시 200과 숙소 페이지를 돌려준다")
     void getMyList_success() throws Exception {
         MyAccommodationResponse item = new MyAccommodationResponse(
-                12L, "해운대 오션뷰 호텔", Type.HOTEL, "BUSAN", "부산 해운대구 해운대해변로 100",
+                12L, "해운대 오션뷰 호텔", AccommodationType.HOTEL, "BUSAN", "부산 해운대구 해운대해변로 100",
                 "/images/2026/11/a1b2c3.jpg", 4, LocalDateTime.of(2026, 11, 25, 10, 30, 0));
         Page<MyAccommodationResponse> page = new PageImpl<>(List.of(item), PageRequest.of(0, 20), 1);
         given(accommodationService.getMyList(eq(HOST_ID), any())).willReturn(page);
@@ -108,7 +108,7 @@ class AccommodationManageControllerTest {
     @Test
     @DisplayName("숙소 등록 성공 시 201과 새 숙소 id를 돌려준다")
     void create_success() throws Exception {
-        given(accommodationService.create(eq(HOST_ID), any())).willReturn(new AccommodationCreateResponse(12L));
+        given(accommodationService.create(eq(HOST_ID), any())).willReturn(new CreateAccommodationResponse(12L));
 
         mockMvc.perform(post("/api/accommodations")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -128,8 +128,8 @@ class AccommodationManageControllerTest {
                 .andExpect(jsonPath("$.status").value(201))
                 .andExpect(jsonPath("$.data.accommodationId").value(12));
 
-        verify(accommodationService).create(HOST_ID, new AccommodationCreateRequest(
-                "해운대 오션뷰 호텔", "해변까지 걸어서 3분 거리입니다.", Type.HOTEL, Region.BUSAN,
+        verify(accommodationService).create(HOST_ID, new CreateAccommodationRequest(
+                "해운대 오션뷰 호텔", "해변까지 걸어서 3분 거리입니다.", AccommodationType.HOTEL, Region.BUSAN,
                 "부산 해운대구 해운대해변로 100", "본관",
                 List.of("/images/2026/11/a1b2c3.jpg", "/images/2026/11/d4e5f6.jpg"), List.of(1L, 2L)));
     }
@@ -179,8 +179,8 @@ class AccommodationManageControllerTest {
     @Test
     @DisplayName("숙소 수정 성공 시 200과 수정된 숙소 정보를 돌려준다")
     void update_success() throws Exception {
-        AccommodationUpdateResponse response = new AccommodationUpdateResponse(
-                12L, "해운대 오션뷰 호텔 신관", "2026년 12월 리모델링을 마쳤습니다.", Type.HOTEL, "BUSAN",
+        UpdateAccommodationResponse response = new UpdateAccommodationResponse(
+                12L, "해운대 오션뷰 호텔 신관", "2026년 12월 리모델링을 마쳤습니다.", AccommodationType.HOTEL, "BUSAN",
                 "부산 해운대구 해운대해변로 100", "본관",
                 List.of("/images/2026/11/a1b2c3.jpg"),
                 List.of(new FeatureInfo(1L, "PARKING", "주차장", FeatureCategory.FACILITY)),
@@ -208,7 +208,7 @@ class AccommodationManageControllerTest {
                 .andExpect(jsonPath("$.data.features[0].code").value("PARKING"))
                 .andExpect(jsonPath("$.data.updatedAt").value("2026-11-27T09:00:00"));
 
-        verify(accommodationService).update(HOST_ID, 12L, new AccommodationUpdateRequest(
+        verify(accommodationService).update(HOST_ID, 12L, new UpdateAccommodationRequest(
                 "해운대 오션뷰 호텔 신관", "2026년 12월 리모델링을 마쳤습니다.", null, null, null, null, null, null));
     }
 

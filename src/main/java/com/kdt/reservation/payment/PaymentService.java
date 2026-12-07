@@ -3,10 +3,13 @@ package com.kdt.reservation.payment;
 import com.kdt.reservation.common.exception.BusinessException;
 import com.kdt.reservation.common.exception.ErrorCode;
 import com.kdt.reservation.common.response.ApiResponse;
+import com.kdt.reservation.payment.dto.PaymentListResponse;
+import com.kdt.reservation.payment.dto.PaymentRequest;
+import com.kdt.reservation.payment.dto.PaymentResponse;
 import com.kdt.reservation.point.*;
 import com.kdt.reservation.reservation.Reservation;
 import com.kdt.reservation.reservation.ReservationRepository;
-import com.kdt.reservation.reservation.Status;
+import com.kdt.reservation.reservation.ReservationStatus;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -33,14 +36,12 @@ public class PaymentService {
         //예약이 없는경우 404 RESERVATION_NOTFOUND
         Reservation reservation = this.reservationRepository.findWithLockById(reservationId)
                 .orElseThrow(()-> new BusinessException(ErrorCode.RESERVATION_NOT_FOUND));
-//        Reservation reservation = this.reservationRepository.findById(reservationId)
-//                .orElseThrow(() -> new BusinessException(ErrorCode.RESERVATION_NOT_FOUND));
 
         //사용자가 불일치할경우 403 RESERVATION_ACCESS_DENIED
         if(!reservation.getUser().getId().equals(userId))
             throw new BusinessException(ErrorCode.RESERVATION_ACCESS_DENIED);
         //상태가 PENDING이 아닌경우 409 RESERVATION_NOT_PAYABLE
-        if(!reservation.getStatus().equals(Status.PENDING))
+        if(!reservation.getStatus().equals(ReservationStatus.PENDING))
             throw new BusinessException(ErrorCode.RESERVATION_NOT_PAYABLE);
 
         //2.request.usePoint를 보고 포인트를 얼마 사용할것인지 파악한다
@@ -57,7 +58,7 @@ public class PaymentService {
         //10분이 지나 Reservation 무효화 및 Payment 무효화(기록을 위하여 저장)
         Long minutes = ChronoUnit.MINUTES.between(createdAt,paidAt);
         if(minutes>Reservation.PAYMENT_TIMEOUT.toMinutes()){
-            reservation.setStatus(Status.FAILED);
+            reservation.setStatus(ReservationStatus.FAILED);
             Payment payment = new Payment(
                     reservation,
                     request.method(),
@@ -80,14 +81,13 @@ public class PaymentService {
                 paidAt);
         this.paymentRepository.save(payment);
         //예약을 CONFIRMED로 저장
-        reservation.setStatus(Status.CONFIRMED);
+        reservation.setStatus(ReservationStatus.CONFIRMED);
 
         eventPublisher.publishEvent(new PaymentCompletedEvent(reservation.getId(), reservation.getCheck_out_date()));
 
         //4.포인트 생성 5%
         //reservation의 id를 통해 PointHistory를 조회하여 (할인 전 가격 - 포인트)
         //이후 잔여포인트에 생성된 포인트 합산하여 저장후 Point 객체 반환
-        //Point totalPoint = this.pointService.earn(reservation);
         //소숫점 이하는 버립니다
         int earnedPoint = amount*5/100;
 
@@ -118,7 +118,7 @@ public class PaymentService {
         if(usePoint ==0)
             return totalPrice;
         //PointService.use를 사용하여 pointHistory를 갱신하고 Point 테이블에서 사용된 포인트만큼 차감시킨다
-        Point use = pointService.use(reservation, usePoint);
+        pointService.use(reservation, usePoint);
         return totalPrice-usePoint;
     }
 

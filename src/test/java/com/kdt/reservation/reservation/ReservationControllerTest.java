@@ -3,6 +3,10 @@ package com.kdt.reservation.reservation;
 import com.kdt.reservation.common.exception.BusinessException;
 import com.kdt.reservation.common.exception.ErrorCode;
 import com.kdt.reservation.common.response.ApiResponse;
+import com.kdt.reservation.reservation.dto.CancelReservationResponse;
+import com.kdt.reservation.reservation.dto.CreateReservationRequest;
+import com.kdt.reservation.reservation.dto.CreateReservationResponse;
+import com.kdt.reservation.reservation.dto.MyReservationResponse;
 import com.kdt.reservation.reservation.dto.RoomSummary;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -50,7 +54,7 @@ public class ReservationControllerTest {
                 }
                 """;
         CreateReservationResponse response = new CreateReservationResponse(
-                501L, Status.PENDING, 280000, 2, LocalDateTime.of(2026, 12, 1, 15, 10)
+                501L, ReservationStatus.PENDING, 280000, 2, LocalDateTime.of(2026, 12, 1, 15, 10)
         );
         given(reservationService.create(any(CreateReservationRequest.class), any()))
                 .willReturn(ApiResponse.created(response));
@@ -201,10 +205,10 @@ public class ReservationControllerTest {
     //9.2 정상동작
     @Test
     void findMyReservations_success() throws Exception {
-        MyReservationListResponse dto = new MyReservationListResponse(
+        MyReservationResponse dto = new MyReservationResponse(
                 111L,
-                Status.PENDING,
-                new MyReservationListResponse.AccommodationSummary(1L,"AccdtinName"),
+                ReservationStatus.PENDING,
+                new MyReservationResponse.AccommodationSummary(1L,"AccdtinName"),
                 new RoomSummary(101L,"RoomName"),
                 LocalDate.of(2026,12,24),
                 LocalDate.of(2026,12,26),
@@ -214,9 +218,9 @@ public class ReservationControllerTest {
                 LocalDateTime.of(2026,12,1,15,10)
                 );
 
-        Page<MyReservationListResponse> page = new PageImpl<>(List.of(dto),PageRequest.of(0,20),1);
+        Page<MyReservationResponse> page = new PageImpl<>(List.of(dto),PageRequest.of(0,20),1);
         given(reservationService.findMyReservations(
-                any(), eq(Status.PENDING), any(Pageable.class)
+                any(), eq(ReservationStatus.PENDING), any(Pageable.class)
         )).willReturn(ApiResponse.page(page));
 
         mvc.perform(
@@ -234,10 +238,10 @@ public class ReservationControllerTest {
     //
     @Test
     void findMyReservations_InvalidInput()throws Exception{
-        MyReservationListResponse dto = new MyReservationListResponse(
+        MyReservationResponse dto = new MyReservationResponse(
                 111L,
-                Status.PENDING,
-                new MyReservationListResponse.AccommodationSummary(1L,"AccdtinName"),
+                ReservationStatus.PENDING,
+                new MyReservationResponse.AccommodationSummary(1L,"AccdtinName"),
                 new RoomSummary(101L,"RoomName"),
                 LocalDate.of(2026,12,24),
                 LocalDate.of(2026,12,26),
@@ -247,9 +251,9 @@ public class ReservationControllerTest {
                 LocalDateTime.of(2026,12,1,15,10)
         );
 
-        Page<MyReservationListResponse> page = new PageImpl<>(List.of(dto),PageRequest.of(0,20),1);
+        Page<MyReservationResponse> page = new PageImpl<>(List.of(dto),PageRequest.of(0,20),1);
         given(reservationService.findMyReservations(
-                any(),eq(Status.PENDING),any(Pageable.class)
+                any(),eq(ReservationStatus.PENDING),any(Pageable.class)
         )).willThrow(new BusinessException(ErrorCode.INVALID_INPUT));
         mvc.perform(
                 get("/api/reservations/me")
@@ -264,10 +268,10 @@ public class ReservationControllerTest {
     @Test
     void cancel_success()throws Exception{
 
-        ReservationCancelledResponse.RefundSummary refundSummary
-                = new ReservationCancelledResponse.RefundSummary(20000,5000);
-        ReservationCancelledResponse response = new ReservationCancelledResponse(
-                9001L,Status.CANCELLED,
+        CancelReservationResponse.RefundSummary refundSummary
+                = new CancelReservationResponse.RefundSummary(20000,5000);
+        CancelReservationResponse response = new CancelReservationResponse(
+                9001L,ReservationStatus.CANCELLED,
                 LocalDateTime.of(2026,12,26,15,15),
                 refundSummary);
 

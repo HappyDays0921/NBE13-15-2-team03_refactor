@@ -3,7 +3,10 @@ package com.kdt.reservation.payment;
 import com.kdt.reservation.common.exception.BusinessException;
 import com.kdt.reservation.common.exception.ErrorCode;
 import com.kdt.reservation.common.response.ApiResponse;
-import com.kdt.reservation.reservation.Status;
+import com.kdt.reservation.payment.dto.PaymentListResponse;
+import com.kdt.reservation.payment.dto.PaymentRequest;
+import com.kdt.reservation.payment.dto.PaymentResponse;
+import com.kdt.reservation.reservation.ReservationStatus;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -40,7 +43,7 @@ public class PaymentControllerTest {
                 "usePoint": 5000
                 }""";
         PaymentResponse response = new PaymentResponse(
-                9001L,501L, Status.CONFIRMED,PayMethod.CARD,PayStatus.PAID,275000,5000,13750,
+                9001L,501L, ReservationStatus.CONFIRMED,PayMethod.CARD,PayStatus.PAID,275000,5000,13750,
                 LocalDateTime.of(2026, 12, 1, 15, 3));
 
         given(paymentService.executePay(eq(501L), any(), any(PaymentRequest.class)))

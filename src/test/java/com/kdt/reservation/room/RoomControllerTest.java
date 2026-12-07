@@ -5,10 +5,10 @@ import com.kdt.reservation.common.exception.BusinessException;
 import com.kdt.reservation.common.exception.ErrorCode;
 import com.kdt.reservation.config.JacksonConfig;
 import com.kdt.reservation.feature.FeatureCategory;
-import com.kdt.reservation.room.dto.RoomCreateRequest;
-import com.kdt.reservation.room.dto.RoomCreateResponse;
-import com.kdt.reservation.room.dto.RoomUpdateRequest;
-import com.kdt.reservation.room.dto.RoomUpdateResponse;
+import com.kdt.reservation.room.dto.CreateRoomRequest;
+import com.kdt.reservation.room.dto.CreateRoomResponse;
+import com.kdt.reservation.room.dto.UpdateRoomRequest;
+import com.kdt.reservation.room.dto.UpdateRoomResponse;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -70,7 +70,7 @@ class RoomControllerTest {
     @Test
     @DisplayName("객실 등록 성공 시 201과 새 객실 id를 돌려준다")
     void create_success() throws Exception {
-        given(roomService.create(eq(HOST_ID), eq(12L), any())).willReturn(new RoomCreateResponse(101L));
+        given(roomService.create(eq(HOST_ID), eq(12L), any())).willReturn(new CreateRoomResponse(101L));
 
         mockMvc.perform(post("/api/accommodations/{id}/rooms", 12)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -91,8 +91,8 @@ class RoomControllerTest {
                 .andExpect(jsonPath("$.status").value(201))
                 .andExpect(jsonPath("$.data.roomId").value(101));
 
-        verify(roomService).create(HOST_ID, 12L, new RoomCreateRequest(
-                "디럭스 더블", "오션뷰, 더블 침대 1개", 120000, Grade.DELUXE, 2, 3, 20000, null,
+        verify(roomService).create(HOST_ID, 12L, new CreateRoomRequest(
+                "디럭스 더블", "오션뷰, 더블 침대 1개", 120000, RoomGrade.DELUXE, 2, 3, 20000, null,
                 List.of("/images/2026/11/r101a.jpg"), List.of(21L)));
     }
 
@@ -205,8 +205,8 @@ class RoomControllerTest {
     @Test
     @DisplayName("객실 수정 성공 시 200과 수정된 객실 정보를 돌려준다")
     void update_success() throws Exception {
-        RoomUpdateResponse response = new RoomUpdateResponse(
-                101L, 12L, "디럭스 더블", "오션뷰, 더블 침대 1개", 135000, Grade.DELUXE, 2, 3, 20000, false,
+        UpdateRoomResponse response = new UpdateRoomResponse(
+                101L, 12L, "디럭스 더블", "오션뷰, 더블 침대 1개", 135000, RoomGrade.DELUXE, 2, 3, 20000, false,
                 List.of("/images/2026/11/r101a.jpg"),
                 List.of(new FeatureInfo(21L, "BATHTUB", "욕조", FeatureCategory.FACILITY)),
                 LocalDateTime.of(2026, 11, 27, 9, 10, 0));
@@ -236,7 +236,7 @@ class RoomControllerTest {
                 .andExpect(jsonPath("$.data.features[0].code").value("BATHTUB"))
                 .andExpect(jsonPath("$.data.updatedAt").value("2026-11-27T09:10:00"));
 
-        verify(roomService).update(HOST_ID, 101L, new RoomUpdateRequest(
+        verify(roomService).update(HOST_ID, 101L, new UpdateRoomRequest(
                 null, null, 135000, null, null, null, null, false, null, null));
     }
 

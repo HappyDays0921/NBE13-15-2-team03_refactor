@@ -6,7 +6,12 @@ import com.kdt.reservation.common.exception.BusinessException;
 import com.kdt.reservation.common.exception.ErrorCode;
 import com.kdt.reservation.reservation.Reservation;
 import com.kdt.reservation.reservation.ReservationService;
-import com.kdt.reservation.reservation.Status;
+import com.kdt.reservation.reservation.ReservationStatus;
+import com.kdt.reservation.review.dto.CreateReviewRequest;
+import com.kdt.reservation.review.dto.CreateReviewResponse;
+import com.kdt.reservation.review.dto.MyReviewResponse;
+import com.kdt.reservation.review.dto.UpdateReviewRequest;
+import com.kdt.reservation.review.dto.UpdateReviewResponse;
 import com.kdt.reservation.room.Room;
 import com.kdt.reservation.user.UserService;
 import com.kdt.reservation.user.Users;
@@ -172,7 +177,7 @@ class ReviewServiceTest {
     private static final Long USER_ID = 1L;
     private static final Long RESERVATION_ID = 501L;
 
-    private Reservation reservationOf(Long guestId, Status status, LocalDate checkOutDate) {
+    private Reservation reservationOf(Long guestId, ReservationStatus status, LocalDate checkOutDate) {
         Users guest = mock(Users.class);
         given(guest.getId()).willReturn(guestId);
         Room room = new Room();
@@ -207,7 +212,7 @@ class ReviewServiceTest {
     @Test
     @DisplayName("리뷰를 작성하면 예약·작성자·숙소·내용·이미지를 저장하고 reviewId를 돌려준다")
     void createReview_success() {
-        Reservation reservation = reservationOf(USER_ID, Status.CONFIRMED, LocalDate.now().minusDays(1));
+        Reservation reservation = reservationOf(USER_ID, ReservationStatus.CONFIRMED, LocalDate.now().minusDays(1));
         given(reservationService.getOrThrow(RESERVATION_ID)).willReturn(reservation);
         given(reviewRepository.existsByReservationId(RESERVATION_ID)).willReturn(false);
         givenSaveAssignsId(77L);
@@ -230,7 +235,7 @@ class ReviewServiceTest {
     @Test
     @DisplayName("imageUrls가 없으면 이미지 없이 저장한다")
     void createReview_withoutImages() {
-        Reservation reservation = reservationOf(USER_ID, Status.CONFIRMED, LocalDate.now().minusDays(1));
+        Reservation reservation = reservationOf(USER_ID, ReservationStatus.CONFIRMED, LocalDate.now().minusDays(1));
         given(reservationService.getOrThrow(RESERVATION_ID)).willReturn(reservation);
         givenSaveAssignsId(78L);
 
@@ -243,7 +248,7 @@ class ReviewServiceTest {
     @Test
     @DisplayName("title과 body가 없으면 null로 저장한다")
     void createReview_withoutTitleAndBody() {
-        Reservation reservation = reservationOf(USER_ID, Status.CONFIRMED, LocalDate.now().minusDays(1));
+        Reservation reservation = reservationOf(USER_ID, ReservationStatus.CONFIRMED, LocalDate.now().minusDays(1));
         given(reservationService.getOrThrow(RESERVATION_ID)).willReturn(reservation);
         givenSaveAssignsId(79L);
 
@@ -258,7 +263,7 @@ class ReviewServiceTest {
     @Test
     @DisplayName("체크아웃 당일에는 리뷰를 작성할 수 있다")
     void createReview_onCheckOutDate() {
-        Reservation reservation = reservationOf(USER_ID, Status.CONFIRMED, LocalDate.now());
+        Reservation reservation = reservationOf(USER_ID, ReservationStatus.CONFIRMED, LocalDate.now());
         given(reservationService.getOrThrow(RESERVATION_ID)).willReturn(reservation);
         givenSaveAssignsId(80L);
 
@@ -270,7 +275,7 @@ class ReviewServiceTest {
     @Test
     @DisplayName("체크아웃이 내일이면 REVIEW_NOT_ALLOWED를 던지고 저장하지 않는다")
     void createReview_beforeCheckOut() {
-        Reservation reservation = reservationOf(USER_ID, Status.CONFIRMED, LocalDate.now().plusDays(1));
+        Reservation reservation = reservationOf(USER_ID, ReservationStatus.CONFIRMED, LocalDate.now().plusDays(1));
         given(reservationService.getOrThrow(RESERVATION_ID)).willReturn(reservation);
 
         assertThatThrownBy(() -> reviewService.createReview(USER_ID, requestOf(null)))
@@ -282,9 +287,9 @@ class ReviewServiceTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = Status.class, names = {"PENDING", "CANCELLED"})
+    @EnumSource(value = ReservationStatus.class, names = {"PENDING", "CANCELLED"})
     @DisplayName("예약이 CONFIRMED가 아니면 체크아웃이 지났어도 REVIEW_NOT_ALLOWED를 던진다")
-    void createReview_notConfirmed(Status status) {
+    void createReview_notConfirmed(ReservationStatus status) {
         Reservation reservation = reservationOf(USER_ID, status, LocalDate.now().minusDays(1));
         given(reservationService.getOrThrow(RESERVATION_ID)).willReturn(reservation);
 
@@ -298,7 +303,7 @@ class ReviewServiceTest {
     @Test
     @DisplayName("남의 예약이면 예약 상태와 관계없이 RESERVATION_ACCESS_DENIED를 던진다")
     void createReview_notMyReservation() {
-        Reservation reservation = reservationOf(2L, Status.PENDING, LocalDate.now().plusDays(1));
+        Reservation reservation = reservationOf(2L, ReservationStatus.PENDING, LocalDate.now().plusDays(1));
         given(reservationService.getOrThrow(RESERVATION_ID)).willReturn(reservation);
 
         assertThatThrownBy(() -> reviewService.createReview(USER_ID, requestOf(null)))
@@ -325,7 +330,7 @@ class ReviewServiceTest {
     @Test
     @DisplayName("이미 리뷰가 있는 예약이면 REVIEW_ALREADY_EXISTS를 던지고 저장하지 않는다")
     void createReview_alreadyExists() {
-        Reservation reservation = reservationOf(USER_ID, Status.CONFIRMED, LocalDate.now().minusDays(1));
+        Reservation reservation = reservationOf(USER_ID, ReservationStatus.CONFIRMED, LocalDate.now().minusDays(1));
         given(reservationService.getOrThrow(RESERVATION_ID)).willReturn(reservation);
         given(reviewRepository.existsByReservationId(RESERVATION_ID)).willReturn(true);
 
@@ -339,7 +344,7 @@ class ReviewServiceTest {
     @Test
     @DisplayName("저장 중 유니크 제약에 걸리면 REVIEW_ALREADY_EXISTS를 던진다")
     void createReview_uniqueViolation() {
-        Reservation reservation = reservationOf(USER_ID, Status.CONFIRMED, LocalDate.now().minusDays(1));
+        Reservation reservation = reservationOf(USER_ID, ReservationStatus.CONFIRMED, LocalDate.now().minusDays(1));
         given(reservationService.getOrThrow(RESERVATION_ID)).willReturn(reservation);
         given(reviewRepository.existsByReservationId(RESERVATION_ID)).willReturn(false);
         given(reviewRepository.saveAndFlush(any(Review.class)))

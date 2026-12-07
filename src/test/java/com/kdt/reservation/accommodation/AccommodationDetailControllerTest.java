@@ -1,15 +1,15 @@
 package com.kdt.reservation.accommodation;
 
-import com.kdt.reservation.accommodation.dto.AccommodationDetailResponse;
 import com.kdt.reservation.accommodation.dto.AccommodationDetailResponse.FeatureInfo;
 import com.kdt.reservation.accommodation.dto.AccommodationDetailResponse.HostInfo;
 import com.kdt.reservation.accommodation.dto.AccommodationDetailResponse.RoomInfo;
-import com.kdt.reservation.feature.FeatureCategory;
+import com.kdt.reservation.accommodation.dto.AccommodationDetailResponse;
 import com.kdt.reservation.common.exception.BusinessException;
 import com.kdt.reservation.common.exception.ErrorCode;
 import com.kdt.reservation.config.JacksonConfig;
+import com.kdt.reservation.feature.FeatureCategory;
 import com.kdt.reservation.review.ReviewService;
-import com.kdt.reservation.room.Grade;
+import com.kdt.reservation.room.RoomGrade;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -130,7 +130,7 @@ class AccommodationDetailControllerTest {
     @DisplayName("설명이 없으면 null, 이미지·편의시설·객실이 없으면 빈 배열, 리뷰가 없으면 0.0과 0을 돌려준다")
     void getDetail_emptyFields() throws Exception {
         AccommodationDetailResponse empty = new AccommodationDetailResponse(
-                13L, new HostInfo(3L, "바다사장"), "빈 숙소", null, Type.PENSION,
+                13L, new HostInfo(3L, "바다사장"), "빈 숙소", null, AccommodationType.PENSION,
                 "GANGWON", "강원특별자치도 강릉시", "",
                 List.of(), List.of(), 0.0, 0L, List.of(),
                 LocalDateTime.of(2026, 11, 21, 9, 0, 0));
@@ -178,13 +178,13 @@ class AccommodationDetailControllerTest {
     // 명세 6.2 의 예시와 같은 값으로 응답을 만든다. (지역 값만 DB 에 실제로 들어 있는 영문 코드를 썼다)
     private static AccommodationDetailResponse sampleResponse() {
         RoomInfo room = new RoomInfo(
-                101L, "디럭스 더블", "오션뷰, 더블 침대 1개", 120000, Grade.DELUXE,
+                101L, "디럭스 더블", "오션뷰, 더블 침대 1개", 120000, RoomGrade.DELUXE,
                 2, 3, 20000, true,
                 List.of("/images/2026/11/r101a.jpg"),
                 List.of(new FeatureInfo(21L, "BATHTUB", "욕조", FeatureCategory.FACILITY)));
 
         return new AccommodationDetailResponse(
-                12L, new HostInfo(3L, "바다사장"), "해운대 오션뷰 호텔", "해변까지 걸어서 3분 거리입니다.", Type.HOTEL,
+                12L, new HostInfo(3L, "바다사장"), "해운대 오션뷰 호텔", "해변까지 걸어서 3분 거리입니다.", AccommodationType.HOTEL,
                 "BUSAN", "부산 해운대구 해운대해변로 100", "본관",
                 List.of("/images/2026/11/a1b2c3.jpg", "/images/2026/11/d4e5f6.jpg"),
                 List.of(new FeatureInfo(1L, "PARKING", "주차장", FeatureCategory.FACILITY)),

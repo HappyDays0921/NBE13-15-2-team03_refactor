@@ -2,6 +2,12 @@ package com.kdt.reservation.reservation;
 
 import com.kdt.reservation.common.response.ApiResponse;
 import com.kdt.reservation.common.response.PageResponse;
+import com.kdt.reservation.reservation.dto.AccommodationReservationResponse;
+import com.kdt.reservation.reservation.dto.CancelReservationResponse;
+import com.kdt.reservation.reservation.dto.CreateReservationRequest;
+import com.kdt.reservation.reservation.dto.CreateReservationResponse;
+import com.kdt.reservation.reservation.dto.MyReservationResponse;
+import com.kdt.reservation.reservation.dto.ReservationResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
@@ -11,7 +17,6 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequiredArgsConstructor
-//@RequestMapping("/api/reservations")
 public class ReservationController {
     private final ReservationService reservationService;
 
@@ -23,9 +28,8 @@ public class ReservationController {
     }
     //9.2 나의 예약목록 조회 GET /api/reservations/me
     @GetMapping("/api/reservations/me")
-    public ApiResponse<PageResponse<MyReservationListResponse>> getMyReservations(
-            //required true라고 하고 내부에서 null처리 로직을 주석 처리 하였습니다
-            @RequestParam(required = true) Status status,
+    public ApiResponse<PageResponse<MyReservationResponse>> getMyReservations(
+            @RequestParam ReservationStatus status,
             Pageable pageable,
             @AuthenticationPrincipal Long userId){
         return this.reservationService.findMyReservations(userId,status,pageable);
@@ -41,7 +45,7 @@ public class ReservationController {
 
     //9.4예약 취소 POST /api/resevation/{id}/cancel
     @PostMapping("/api/reservations/{id}/cancel")
-    public ApiResponse<ReservationCancelledResponse> cancelReservation(
+    public ApiResponse<CancelReservationResponse> cancelReservation(
             @PathVariable("id") Long id
             ,@AuthenticationPrincipal Long userId
     ){
@@ -50,15 +54,13 @@ public class ReservationController {
 
     //9.5 숙소의 예약 목록 GET /api/accommodations/{id}/reservations
     @GetMapping("/api/accommodations/{id}/reservations")
-    public ApiResponse<PageResponse<ReservedListResponse>> getList(
-            @Valid @PathVariable("id") Long accommodationId,
-            @RequestParam(required = false) Status status,
+    public ApiResponse<PageResponse<AccommodationReservationResponse>> getList(
+            @PathVariable("id") Long accommodationId,
+            @RequestParam(required = false) ReservationStatus status,
             @RequestParam(required = false) Long roomId,
             Pageable pageable,
             @AuthenticationPrincipal Long userId
     ){
         return this.reservationService.getList(accommodationId,status,roomId,pageable,userId);
     }
-
-
 }

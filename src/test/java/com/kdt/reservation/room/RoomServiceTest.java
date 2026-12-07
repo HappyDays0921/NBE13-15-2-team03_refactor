@@ -8,11 +8,11 @@ import com.kdt.reservation.feature.Feature;
 import com.kdt.reservation.feature.FeatureCategory;
 import com.kdt.reservation.feature.FeatureRepository;
 import com.kdt.reservation.feature.FeatureTarget;
-import com.kdt.reservation.reservation.Status;
-import com.kdt.reservation.room.dto.RoomCreateRequest;
-import com.kdt.reservation.room.dto.RoomCreateResponse;
-import com.kdt.reservation.room.dto.RoomUpdateRequest;
-import com.kdt.reservation.room.dto.RoomUpdateResponse;
+import com.kdt.reservation.reservation.ReservationStatus;
+import com.kdt.reservation.room.dto.CreateRoomRequest;
+import com.kdt.reservation.room.dto.CreateRoomResponse;
+import com.kdt.reservation.room.dto.UpdateRoomRequest;
+import com.kdt.reservation.room.dto.UpdateRoomResponse;
 import com.kdt.reservation.user.Users;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -47,7 +47,7 @@ class RoomServiceTest {
     private static final Long OTHER_HOST_ID = 8L;
     private static final Long ACCOMMODATION_ID = 12L;
     private static final Long ROOM_ID = 101L;
-    private static final List<Status> ACTIVE_STATUSES = List.of(Status.PENDING, Status.CONFIRMED);
+    private static final List<ReservationStatus> ACTIVE_STATUSES = List.of(ReservationStatus.PENDING, ReservationStatus.CONFIRMED);
 
     @Mock
     private RoomRepository roomRepository;
@@ -93,11 +93,11 @@ class RoomServiceTest {
             return saved;
         });
         // 추가 요금과 판매 여부는 보내지 않는다
-        RoomCreateRequest request = new RoomCreateRequest(
-                "  디럭스 더블  ", "오션뷰, 더블 침대 1개", 120000, Grade.DELUXE, 2, 3, null, null,
+        CreateRoomRequest request = new CreateRoomRequest(
+                "  디럭스 더블  ", "오션뷰, 더블 침대 1개", 120000, RoomGrade.DELUXE, 2, 3, null, null,
                 List.of("/images/first.jpg", "/images/second.jpg"), List.of(21L, 22L));
 
-        RoomCreateResponse response = roomService.create(HOST_ID, ACCOMMODATION_ID, request);
+        CreateRoomResponse response = roomService.create(HOST_ID, ACCOMMODATION_ID, request);
 
         assertThat(response.roomId()).isEqualTo(ROOM_ID);
 
@@ -107,7 +107,7 @@ class RoomServiceTest {
         assertThat(saved.getName()).isEqualTo("디럭스 더블");
         assertThat(saved.getDescription()).isEqualTo("오션뷰, 더블 침대 1개");
         assertThat(saved.getPrice()).isEqualTo(120000);
-        assertThat(saved.getGrade()).isEqualTo(Grade.DELUXE);
+        assertThat(saved.getGrade()).isEqualTo(RoomGrade.DELUXE);
         assertThat(saved.getStandard_capacity()).isEqualTo(2);
         assertThat(saved.getMax_capacity()).isEqualTo(3);
         // 보내지 않은 값은 기본값
@@ -188,7 +188,7 @@ class RoomServiceTest {
     @Test
     @DisplayName("보낸 필드가 하나도 없으면 INVALID_INPUT을 던진다")
     void update_empty() {
-        RoomUpdateRequest request = new RoomUpdateRequest(
+        UpdateRoomRequest request = new UpdateRoomRequest(
                 null, null, null, null, null, null, null, null, null, null);
 
         assertThatThrownBy(() -> roomService.update(HOST_ID, ROOM_ID, request))
@@ -231,10 +231,10 @@ class RoomServiceTest {
         given(roomImageRepository.findUrlsByRoomId(ROOM_ID)).willReturn(List.of("/images/first.jpg"));
         given(roomFeatureRepository.findFeaturesByRoomId(ROOM_ID))
                 .willReturn(List.of(feature(21L, FeatureTarget.ROOM)));
-        RoomUpdateRequest request = new RoomUpdateRequest(
+        UpdateRoomRequest request = new UpdateRoomRequest(
                 null, null, 135000, null, null, null, null, false, null, null);
 
-        RoomUpdateResponse response = roomService.update(HOST_ID, ROOM_ID, request);
+        UpdateRoomResponse response = roomService.update(HOST_ID, ROOM_ID, request);
 
         assertThat(response.roomId()).isEqualTo(ROOM_ID);
         assertThat(response.accommodationId()).isEqualTo(ACCOMMODATION_ID);
@@ -262,7 +262,7 @@ class RoomServiceTest {
     void update_invalidCapacityAfterChange() {
         Room room = room(ROOM_ID, HOST_ID);
         given(roomRepository.findActiveById(ROOM_ID)).willReturn(Optional.of(room));
-        RoomUpdateRequest request = new RoomUpdateRequest(
+        UpdateRoomRequest request = new UpdateRoomRequest(
                 null, null, null, null, 4, null, null, null, null, null);
 
         assertThatThrownBy(() -> roomService.update(HOST_ID, ROOM_ID, request))
@@ -279,12 +279,12 @@ class RoomServiceTest {
     void update_replaceImagesAndClearFeatures() {
         Room room = room(ROOM_ID, HOST_ID);
         given(roomRepository.findActiveById(ROOM_ID)).willReturn(Optional.of(room));
-        RoomUpdateRequest request = new RoomUpdateRequest(
-                null, null, null, Grade.SUITE, null, null, null, null, List.of("/images/new.jpg"), List.of());
+        UpdateRoomRequest request = new UpdateRoomRequest(
+                null, null, null, RoomGrade.SUITE, null, null, null, null, List.of("/images/new.jpg"), List.of());
 
         roomService.update(HOST_ID, ROOM_ID, request);
 
-        assertThat(room.getGrade()).isEqualTo(Grade.SUITE);
+        assertThat(room.getGrade()).isEqualTo(RoomGrade.SUITE);
         verify(roomImageRepository).deleteAllByRoomId(ROOM_ID);
         verify(roomImageRepository).saveAll(imagesCaptor.capture());
         assertThat(imagesCaptor.getValue()).extracting(RoomImage::getUrl).containsExactly("/images/new.jpg");
@@ -336,13 +336,13 @@ class RoomServiceTest {
     }
 
     // 이름·가격·등급은 고정하고 인원과 편의시설만 바꿔 쓰는 등록 요청
-    private RoomCreateRequest createRequest(int standardCapacity, int maxCapacity, List<Long> featureIds) {
-        return new RoomCreateRequest("디럭스 더블", null, 120000, Grade.DELUXE,
+    private CreateRoomRequest createRequest(int standardCapacity, int maxCapacity, List<Long> featureIds) {
+        return new CreateRoomRequest("디럭스 더블", null, 120000, RoomGrade.DELUXE,
                 standardCapacity, maxCapacity, null, null, null, featureIds);
     }
 
-    private RoomUpdateRequest priceOnly(int price) {
-        return new RoomUpdateRequest(null, null, price, null, null, null, null, null, null, null);
+    private UpdateRoomRequest priceOnly(int price) {
+        return new UpdateRoomRequest(null, null, price, null, null, null, null, null, null, null);
     }
 
     // hostId 가 등록한 숙소
@@ -365,7 +365,7 @@ class RoomServiceTest {
         room.setName("디럭스 더블");
         room.setDescription("오션뷰, 더블 침대 1개");
         room.setPrice(120000);
-        room.setGrade(Grade.DELUXE);
+        room.setGrade(RoomGrade.DELUXE);
         room.setStandard_capacity(2);
         room.setMax_capacity(3);
         room.setExtra_person_fee(20000);

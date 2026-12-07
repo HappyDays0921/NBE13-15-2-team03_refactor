@@ -6,7 +6,7 @@ import com.kdt.reservation.auth.RefreshTokenStore;
 import com.kdt.reservation.common.exception.BusinessException;
 import com.kdt.reservation.common.exception.ErrorCode;
 import com.kdt.reservation.reservation.ReservationRepository;
-import com.kdt.reservation.reservation.Status;
+import com.kdt.reservation.reservation.ReservationStatus;
 import com.kdt.reservation.room.RoomRepository;
 import com.kdt.reservation.user.dto.ChangePasswordRequest;
 import com.kdt.reservation.user.dto.GetUserResponse;
@@ -32,7 +32,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)  // 기본은 읽기 전용. 수정 메서드(정보 수정, 비밀번호 변경)는 따로 @Transactional
 public class UserService {
     // 탈퇴를 막는 "진행 중인 예약" 상태 (api-spec 5.4)
-    private static final List<Status> ACTIVE_RESERVATION_STATUSES = List.of(Status.PENDING, Status.CONFIRMED);
+    private static final List<ReservationStatus> ACTIVE_RESERVATION_STATUSES = List.of(ReservationStatus.PENDING, ReservationStatus.CONFIRMED);
 
     private final UserRepository userRepository;
     private final SocialUserRepository socialUserRepository;

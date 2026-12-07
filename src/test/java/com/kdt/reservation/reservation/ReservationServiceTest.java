@@ -4,6 +4,7 @@ import com.kdt.reservation.accommodation.Accommodation;
 import com.kdt.reservation.common.exception.BusinessException;
 import com.kdt.reservation.common.exception.ErrorCode;
 import com.kdt.reservation.hostblock.HostBlockService;
+import com.kdt.reservation.reservation.dto.CreateReservationRequest;
 import com.kdt.reservation.review.ReviewRepository;
 import com.kdt.reservation.room.Room;
 import com.kdt.reservation.room.RoomRepository;
@@ -66,7 +67,7 @@ class ReservationServiceTest {
         room.setPrice(100_000);
         Reservation saved = new Reservation();
         saved.setId(501L);
-        given(roomRepository.findById(10L)).willReturn(Optional.of(room));
+        given(roomRepository.findWithLockById(10L)).willReturn(Optional.of(room));
         given(userRepository.findById(1L)).willReturn(Optional.of(mock(Users.class)));
         given(reservationRepository.save(any(Reservation.class))).willReturn(saved);
         CreateReservationRequest request = new CreateReservationRequest(

@@ -2,6 +2,7 @@ package com.kdt.reservation.image;
 
 import com.kdt.reservation.common.exception.BusinessException;
 import com.kdt.reservation.common.exception.ErrorCode;
+import com.kdt.reservation.image.dto.UploadImageResponse;
 import com.kdt.reservation.user.UserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -20,7 +21,7 @@ public class ImageService {
     private final UserService userService;
     private final GcsImageUploader gcsImageUploader;
 
-    public ImageUploadResponse upload(Long userId, MultipartFile file) {
+    public UploadImageResponse upload(Long userId, MultipartFile file) {
         this.userService.findActiveUser(userId);
         if (file.isEmpty()) {
             throw new BusinessException(ErrorCode.INVALID_INPUT);
@@ -35,7 +36,7 @@ public class ImageService {
                 today.getYear(), today.getMonthValue(), UUID.randomUUID(), type.getExtension());
 
         String uploadedUrl = this.gcsImageUploader.upload(objectName, type.getContentType(), bytes);
-        return new ImageUploadResponse(uploadedUrl);
+        return new UploadImageResponse(uploadedUrl);
     }
 
     private byte[] readBytes(MultipartFile file) {

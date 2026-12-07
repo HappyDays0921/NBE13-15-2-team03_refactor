@@ -34,7 +34,7 @@ public class Room {
     private int price;
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
-    private Grade grade;
+    private RoomGrade grade;
     @Column(nullable = false)
     private int standard_capacity;
     @Column(nullable = false)

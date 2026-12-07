@@ -2,7 +2,7 @@ package com.kdt.reservation.common.delayedjob.handler;
 
 import com.kdt.reservation.reservation.Reservation;
 import com.kdt.reservation.reservation.ReservationRepository;
-import com.kdt.reservation.reservation.Status;
+import com.kdt.reservation.reservation.ReservationStatus;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -32,18 +32,18 @@ class ReservationExpireHandlerTest {
     @DisplayName("PENDING 예약은 FAILED로 바꾼다")
     void handle_pending() {
         Reservation reservation = new Reservation();
-        reservation.setStatus(Status.PENDING);
+        reservation.setStatus(ReservationStatus.PENDING);
         given(reservationRepository.findWithLockById(501L)).willReturn(Optional.of(reservation));
 
         handler.handle(501L);
 
-        assertThat(reservation.getStatus()).isEqualTo(Status.FAILED);
+        assertThat(reservation.getStatus()).isEqualTo(ReservationStatus.FAILED);
     }
 
     @ParameterizedTest
-    @EnumSource(value = Status.class, names = "PENDING", mode = EnumSource.Mode.EXCLUDE)
+    @EnumSource(value = ReservationStatus.class, names = "PENDING", mode = EnumSource.Mode.EXCLUDE)
     @DisplayName("PENDING이 아닌 예약은 상태를 바꾸지 않는다")
-    void handle_notPending(Status status) {
+    void handle_notPending(ReservationStatus status) {
         Reservation reservation = new Reservation();
         reservation.setStatus(status);
         given(reservationRepository.findWithLockById(501L)).willReturn(Optional.of(reservation));

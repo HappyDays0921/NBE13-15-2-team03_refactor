@@ -7,7 +7,7 @@ import com.kdt.reservation.point.PointService;
 import com.kdt.reservation.point.PointType;
 import com.kdt.reservation.reservation.Reservation;
 import com.kdt.reservation.reservation.ReservationRepository;
-import com.kdt.reservation.reservation.Status;
+import com.kdt.reservation.reservation.ReservationStatus;
 import com.kdt.reservation.user.Users;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -54,7 +54,7 @@ class PointEarnHandlerTest {
     @Test
     @DisplayName("CONFIRMED이고 적립 내역이 없으며 적립 시각이 지났으면 적립한다")
     void handle_earns() {
-        Reservation reservation = reservation(Status.CONFIRMED);
+        Reservation reservation = reservation(ReservationStatus.CONFIRMED);
         given(reservation.getUser().getId()).willReturn(USER_ID);
         given(reservationRepository.findWithLockById(501L)).willReturn(Optional.of(reservation));
         given(pointHistoryRepository.existsByReservationIdAndPointType(501L, PointType.EARN)).willReturn(false);
@@ -69,7 +69,7 @@ class PointEarnHandlerTest {
     @Test
     @DisplayName("이미 적립 내역이 있으면 적립하지 않는다")
     void handle_alreadyEarned() {
-        given(reservationRepository.findWithLockById(501L)).willReturn(Optional.of(reservation(Status.CONFIRMED)));
+        given(reservationRepository.findWithLockById(501L)).willReturn(Optional.of(reservation(ReservationStatus.CONFIRMED)));
         given(pointHistoryRepository.existsByReservationIdAndPointType(501L, PointType.EARN)).willReturn(true);
 
         handler.handle(501L);
@@ -78,9 +78,9 @@ class PointEarnHandlerTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = Status.class, names = "CONFIRMED", mode = EnumSource.Mode.EXCLUDE)
+    @EnumSource(value = ReservationStatus.class, names = "CONFIRMED", mode = EnumSource.Mode.EXCLUDE)
     @DisplayName("CONFIRMED가 아닌 예약은 적립하지 않는다")
-    void handle_notConfirmed(Status status) {
+    void handle_notConfirmed(ReservationStatus status) {
         given(reservationRepository.findWithLockById(501L)).willReturn(Optional.of(reservation(status)));
 
         handler.handle(501L);
@@ -91,7 +91,7 @@ class PointEarnHandlerTest {
     @Test
     @DisplayName("적립 시각 전이면 적립하지 않는다")
     void handle_beforeEarnTime() {
-        given(reservationRepository.findWithLockById(501L)).willReturn(Optional.of(reservation(Status.CONFIRMED)));
+        given(reservationRepository.findWithLockById(501L)).willReturn(Optional.of(reservation(ReservationStatus.CONFIRMED)));
         given(pointEarnPolicy.isEarnable(CHECKOUT_DATE)).willReturn(false);
 
         handler.handle(501L);
@@ -102,7 +102,7 @@ class PointEarnHandlerTest {
     @Test
     @DisplayName("포인트 계좌가 없으면 예외 없이 끝내고 적립하지 않는다")
     void handle_pointNotFound() {
-        Reservation reservation = reservation(Status.CONFIRMED);
+        Reservation reservation = reservation(ReservationStatus.CONFIRMED);
         given(reservation.getUser().getId()).willReturn(USER_ID);
         given(reservationRepository.findWithLockById(501L)).willReturn(Optional.of(reservation));
         given(pointHistoryRepository.existsByReservationIdAndPointType(501L, PointType.EARN)).willReturn(false);
@@ -124,7 +124,7 @@ class PointEarnHandlerTest {
         then(pointService).shouldHaveNoInteractions();
     }
 
-    private Reservation reservation(Status status) {
+    private Reservation reservation(ReservationStatus status) {
         Reservation reservation = new Reservation();
         reservation.setId(501L);
         reservation.setUser(mock(Users.class));

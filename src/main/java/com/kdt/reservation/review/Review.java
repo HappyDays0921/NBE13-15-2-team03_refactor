@@ -1,8 +1,9 @@
 package com.kdt.reservation.review;
 
-import com.kdt.reservation.user.Users;
 import com.kdt.reservation.accommodation.Accommodation;
 import com.kdt.reservation.reservation.Reservation;
+import com.kdt.reservation.review.dto.CreateReviewRequest;
+import com.kdt.reservation.user.Users;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;

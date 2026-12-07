@@ -2,11 +2,11 @@ package com.kdt.reservation.accommodation.dto;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.kdt.reservation.accommodation.Accommodation;
-import com.kdt.reservation.accommodation.Type;
+import com.kdt.reservation.accommodation.AccommodationType;
 import com.kdt.reservation.feature.Feature;
 import com.kdt.reservation.feature.FeatureCategory;
-import com.kdt.reservation.room.Grade;
 import com.kdt.reservation.room.Room;
+import com.kdt.reservation.room.RoomGrade;
 import com.kdt.reservation.user.Users;
 
 import java.time.LocalDateTime;
@@ -35,7 +35,7 @@ public record AccommodationDetailResponse(
         HostInfo host,              // 숙소 주인 정보 (아래에 정의한 작은 상자)
         String name,                // 숙소 이름
         String description,         // 숙소 설명 (없으면 null)
-        Type type,                  // 숙소 유형. enum 은 JSON 에서 "HOTEL" 같은 글자로 나간다
+        AccommodationType type,                  // 숙소 유형. enum 은 JSON 에서 "HOTEL" 같은 글자로 나간다
         String region,              // 지역
         String address,             // 주소
         String addressDetail,       // 상세 주소
@@ -98,7 +98,7 @@ public record AccommodationDetailResponse(
             String name,                // 객실 이름
             String description,         // 객실 설명 (없으면 null)
             int price,                  // 1박 가격
-            Grade grade,                // 객실 등급 (STANDARD, DELUXE, SUITE)
+            RoomGrade grade,                // 객실 등급 (STANDARD, DELUXE, SUITE)
             int standardCapacity,       // 기준 인원
             int maxCapacity,            // 최대 인원
             int extraPersonFee,         // 기준 인원을 넘을 때 1인당 추가 요금

@@ -1,6 +1,7 @@
 package com.kdt.reservation.image;
 
 import com.kdt.reservation.common.response.ApiResponse;
+import com.kdt.reservation.image.dto.UploadImageResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -16,7 +17,7 @@ public class ImageController {
     private final ImageService imageService;
 
     @PostMapping
-    public ApiResponse<ImageUploadResponse> upload(
+    public ApiResponse<UploadImageResponse> upload(
             @RequestPart("file") MultipartFile file,
             @AuthenticationPrincipal Long userId
     ) {

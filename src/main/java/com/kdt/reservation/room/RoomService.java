@@ -8,11 +8,11 @@ import com.kdt.reservation.common.exception.ErrorCode;
 import com.kdt.reservation.feature.Feature;
 import com.kdt.reservation.feature.FeatureRepository;
 import com.kdt.reservation.feature.FeatureTarget;
-import com.kdt.reservation.reservation.Status;
-import com.kdt.reservation.room.dto.RoomCreateRequest;
-import com.kdt.reservation.room.dto.RoomCreateResponse;
-import com.kdt.reservation.room.dto.RoomUpdateRequest;
-import com.kdt.reservation.room.dto.RoomUpdateResponse;
+import com.kdt.reservation.reservation.ReservationStatus;
+import com.kdt.reservation.room.dto.CreateRoomRequest;
+import com.kdt.reservation.room.dto.CreateRoomResponse;
+import com.kdt.reservation.room.dto.UpdateRoomRequest;
+import com.kdt.reservation.room.dto.UpdateRoomResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,7 +28,7 @@ import java.util.List;
 public class RoomService {
 
     // 삭제를 막는 예약 상태 (명세 8.3)
-    private static final List<Status> ACTIVE_RESERVATION_STATUSES = List.of(Status.PENDING, Status.CONFIRMED);
+    private static final List<ReservationStatus> ACTIVE_RESERVATION_STATUSES = List.of(ReservationStatus.PENDING, ReservationStatus.CONFIRMED);
 
     private final RoomRepository roomRepository;
     private final RoomImageRepository roomImageRepository;
@@ -38,7 +38,7 @@ public class RoomService {
 
     // 8.1 객실 등록. 본인 숙소에만 객실을 추가할 수 있다.
     @Transactional
-    public RoomCreateResponse create(Long userId, Long accommodationId, RoomCreateRequest request) {
+    public CreateRoomResponse create(Long userId, Long accommodationId, CreateRoomRequest request) {
         Accommodation accommodation = accommodationRepository.findActiveById(accommodationId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.ACCOMMODATION_NOT_FOUND));
         checkOwner(accommodation, userId);
@@ -60,12 +60,12 @@ public class RoomService {
 
         saveImages(room, request.imageUrls());
         saveFeatures(room, features);
-        return new RoomCreateResponse(room.getId());
+        return new CreateRoomResponse(room.getId());
     }
 
     // 8.2 객실 수정. 보낸 필드만 바꾼다. 판매 중지는 isAvailable 을 false 로 보내서 처리한다.
     @Transactional
-    public RoomUpdateResponse update(Long userId, Long roomId, RoomUpdateRequest request) {
+    public UpdateRoomResponse update(Long userId, Long roomId, UpdateRoomRequest request) {
         if (request.isEmpty()) {
             throw new BusinessException(ErrorCode.INVALID_INPUT);
         }
@@ -115,7 +115,7 @@ public class RoomService {
         List<String> imageUrls = roomImageRepository.findUrlsByRoomId(roomId);
         List<FeatureInfo> featureInfos = roomFeatureRepository.findFeaturesByRoomId(roomId)
                 .stream().map(FeatureInfo::of).toList();
-        return RoomUpdateResponse.of(room, imageUrls, featureInfos);
+        return UpdateRoomResponse.of(room, imageUrls, featureInfos);
     }
 
     // 8.3 객실 삭제 (soft delete). 체크아웃 전인 예약이 있으면 거절한다.

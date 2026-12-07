@@ -17,6 +17,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.kdt.reservation.common.exception.BusinessException;
 import com.kdt.reservation.common.exception.ErrorCode;
+import com.kdt.reservation.review.dto.CreateReviewRequest;
+import com.kdt.reservation.review.dto.CreateReviewResponse;
+import com.kdt.reservation.review.dto.MyReviewResponse;
+import com.kdt.reservation.review.dto.UpdateReviewRequest;
+import com.kdt.reservation.review.dto.UpdateReviewResponse;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;

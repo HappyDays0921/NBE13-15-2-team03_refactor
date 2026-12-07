@@ -1,7 +1,7 @@
 package com.kdt.reservation.accommodation.dto;
 
 import com.kdt.reservation.accommodation.Accommodation;
-import com.kdt.reservation.accommodation.Type;
+import com.kdt.reservation.accommodation.AccommodationType;
 
 import java.time.LocalDateTime;
 
@@ -9,7 +9,7 @@ import java.time.LocalDateTime;
 public record MyAccommodationResponse(
         Long accommodationId,
         String name,
-        Type type,
+        AccommodationType type,
         String region,
         String address,
         String thumbnailUrl,    // 대표 이미지(id 가 가장 작은 이미지). 이미지가 없으면 null
