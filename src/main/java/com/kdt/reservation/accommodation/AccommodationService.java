@@ -1,8 +1,5 @@
 package com.kdt.reservation.accommodation;
 
-import com.kdt.reservation.accommodation.dto.*;
-import com.kdt.reservation.accommodation.dto.AccommodationDetailResponse.FeatureInfo;
-import com.kdt.reservation.accommodation.dto.AccommodationDetailResponse.RoomInfo;
 import com.kdt.reservation.accommodation.dto.AccommodationCreateRequest;
 import com.kdt.reservation.accommodation.dto.AccommodationCreateResponse;
 import com.kdt.reservation.accommodation.dto.AccommodationDetailResponse;
@@ -13,6 +10,9 @@ import com.kdt.reservation.accommodation.dto.AccommodationSummaryResponse;
 import com.kdt.reservation.accommodation.dto.AccommodationUpdateRequest;
 import com.kdt.reservation.accommodation.dto.AccommodationUpdateResponse;
 import com.kdt.reservation.accommodation.dto.MyAccommodationResponse;
+import com.kdt.reservation.accommodation.dto.ReservedRooms;
+import com.kdt.reservation.accommodation.dto.RoomList;
+import com.kdt.reservation.accommodation.dto.reservedRanges;
 import com.kdt.reservation.feature.Feature;
 import com.kdt.reservation.feature.FeatureTarget;
 import com.kdt.reservation.common.exception.BusinessException;
@@ -24,7 +24,6 @@ import com.kdt.reservation.reservation.ReservationRepository;
 import com.kdt.reservation.reservation.Status;
 import com.kdt.reservation.review.ReviewService;
 import com.kdt.reservation.review.ReviewSummary;
-import com.kdt.reservation.room.*;
 import com.kdt.reservation.room.Room;
 import com.kdt.reservation.room.RoomFeature;
 import com.kdt.reservation.room.RoomFeatureRepository;
@@ -42,9 +41,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDate;
-import java.time.temporal.ChronoUnit;
-import java.util.*;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
