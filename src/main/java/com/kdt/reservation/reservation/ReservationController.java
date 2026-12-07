@@ -24,8 +24,7 @@ public class ReservationController {
     //9.2 나의 예약목록 조회 GET /api/reservations/me
     @GetMapping("/api/reservations/me")
     public ApiResponse<PageResponse<MyReservationListResponse>> getMyReservations(
-            //required true라고 하고 내부에서 null처리 로직을 주석 처리 하였습니다
-            @RequestParam(required = true) Status status,
+            @RequestParam Status status,
             Pageable pageable,
             @AuthenticationPrincipal Long userId){
         return this.reservationService.findMyReservations(userId,status,pageable);
@@ -51,7 +50,7 @@ public class ReservationController {
     //9.5 숙소의 예약 목록 GET /api/accommodations/{id}/reservations
     @GetMapping("/api/accommodations/{id}/reservations")
     public ApiResponse<PageResponse<ReservedListResponse>> getList(
-            @Valid @PathVariable("id") Long accommodationId,
+            @PathVariable("id") Long accommodationId,
             @RequestParam(required = false) Status status,
             @RequestParam(required = false) Long roomId,
             Pageable pageable,
@@ -59,6 +58,4 @@ public class ReservationController {
     ){
         return this.reservationService.getList(accommodationId,status,roomId,pageable,userId);
     }
-
-
 }

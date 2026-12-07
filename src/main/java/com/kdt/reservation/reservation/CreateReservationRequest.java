@@ -9,6 +9,6 @@ public record CreateReservationRequest(
         @NotNull Long roomId,
         @NotNull LocalDate checkInDate,
         @NotNull LocalDate checkOutDate,
-        @NotNull @Min(1) int guestCount
+        @Min(1) int guestCount
         ) {
 }

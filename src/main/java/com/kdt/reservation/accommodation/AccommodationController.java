@@ -17,7 +17,6 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
-import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
@@ -72,8 +71,8 @@ public class AccommodationController {
             @RequestParam(required = false) @Min(0) Integer minPrice,
             @RequestParam(required = false) @Min(0) Integer maxPrice,
             @RequestParam(required = false) @Min(1) Integer guestCount,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate checkIn,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate checkOut,
+            @RequestParam(required = false) LocalDate checkIn,
+            @RequestParam(required = false) LocalDate checkOut,
             @RequestParam(defaultValue = "LATEST") AccommodationSort sort,
             Pageable pageable
     ) {
@@ -87,7 +86,8 @@ public class AccommodationController {
     public ApiResponse<ReservedRooms> getReservedList(
             @PathVariable("id") Long accommodationId,
             @RequestParam(required = false) LocalDate from,
-            @RequestParam(required = false) LocalDate to, Long roomId
+            @RequestParam(required = false) LocalDate to,
+            @RequestParam(required = false) Long roomId
     ){
         return this.accommodationService.getReservedList(accommodationId,from,to,roomId);
     }
