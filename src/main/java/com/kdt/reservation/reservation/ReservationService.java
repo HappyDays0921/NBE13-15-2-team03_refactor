@@ -104,10 +104,6 @@ public class ReservationService {
         //내 예약이 존재 하는지 먼저 확인, 없으면 일단 401 UNAUTHORIZED
         this.userRepository.findById(userId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
-        //status가 null인경우
-        //if(status == null)
-        //throw new BusinessException(ErrorCode.INVALID_INPUT);
-
         //로직
 
         //1.페이지size만큼 reservation 가져오기

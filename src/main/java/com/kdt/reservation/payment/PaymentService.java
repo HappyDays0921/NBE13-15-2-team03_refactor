@@ -33,8 +33,6 @@ public class PaymentService {
         //예약이 없는경우 404 RESERVATION_NOTFOUND
         Reservation reservation = this.reservationRepository.findWithLockById(reservationId)
                 .orElseThrow(()-> new BusinessException(ErrorCode.RESERVATION_NOT_FOUND));
-//        Reservation reservation = this.reservationRepository.findById(reservationId)
-//                .orElseThrow(() -> new BusinessException(ErrorCode.RESERVATION_NOT_FOUND));
 
         //사용자가 불일치할경우 403 RESERVATION_ACCESS_DENIED
         if(!reservation.getUser().getId().equals(userId))
@@ -87,7 +85,6 @@ public class PaymentService {
         //4.포인트 생성 5%
         //reservation의 id를 통해 PointHistory를 조회하여 (할인 전 가격 - 포인트)
         //이후 잔여포인트에 생성된 포인트 합산하여 저장후 Point 객체 반환
-        //Point totalPoint = this.pointService.earn(reservation);
         //소숫점 이하는 버립니다
         int earnedPoint = amount*5/100;
 

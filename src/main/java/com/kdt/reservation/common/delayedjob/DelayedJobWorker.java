@@ -125,14 +125,11 @@ public class DelayedJobWorker {
         }
     }
 
-
-
     //가장 빠른 작업 찾기
     //찾아서 runAt(millisec로 바꾼 score)값을 돌려줍니다
     private Instant findEarliestRunAt(){
         Instant earliest = null;
         for(JobType type : JobType.values()){
-            //String key = "reservation:delayed-job:"+type;
             String key = makeKey(type);
             //ZRANGE 키 0 0 WITHSCORES
             //ZRANGE reservation:delayed-job:RESERVATION_EXPIRE 0 0 WITHSCORES 이거와 같은 명령
