@@ -1,5 +1,7 @@
 package com.kdt.reservation.accommodation;
 
+import com.kdt.reservation.accommodation.dto.AccommodationReviewListResponse;
+import com.kdt.reservation.accommodation.dto.AccommodationReviewResponse;
 import com.kdt.reservation.common.exception.BusinessException;
 import com.kdt.reservation.common.exception.ErrorCode;
 import com.kdt.reservation.common.response.PageResponse;

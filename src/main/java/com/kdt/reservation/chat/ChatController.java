@@ -22,9 +22,9 @@ public class ChatController {
 
     // 새로 만들면 201, 이미 있으면 200
     @PostMapping
-    public ApiResponse<ChatRoomOpenResponse> open(@AuthenticationPrincipal Long userId,
-                                                  @Valid @RequestBody ChatRoomOpenRequest request) {
-        ChatRoomOpenResponse response = chatService.open(userId, request);
+    public ApiResponse<OpenChatRoomResponse> open(@AuthenticationPrincipal Long userId,
+                                                  @Valid @RequestBody OpenChatRoomRequest request) {
+        OpenChatRoomResponse response = chatService.open(userId, request);
         return response.created() ? ApiResponse.created(response) : ApiResponse.success(response);
     }
 
@@ -53,14 +53,14 @@ public class ChatController {
     @PostMapping("/{roomId}/messages")
     public ApiResponse<ChatMessageResponse> send(@AuthenticationPrincipal Long userId,
                                                  @PathVariable("roomId") Long roomId,
-                                                 @Valid @RequestBody ChatMessageSendRequest request) {
+                                                 @Valid @RequestBody SendChatMessageRequest request) {
         return ApiResponse.created(chatService.send(userId, roomId, request));
     }
 
     @PostMapping("/{roomId}/read")
     public ApiResponse<Void> read(@AuthenticationPrincipal Long userId,
                                   @PathVariable("roomId") Long roomId,
-                                  @Valid @RequestBody ChatReadRequest request) {
+                                  @Valid @RequestBody ReadChatRequest request) {
         chatService.read(userId, roomId, request);
         return ApiResponse.success();
     }

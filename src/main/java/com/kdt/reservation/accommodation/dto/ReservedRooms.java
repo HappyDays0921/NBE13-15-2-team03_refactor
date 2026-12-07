@@ -7,9 +7,9 @@ public record ReservedRooms(
         Long accommodationId,
         LocalDate from,
         LocalDate to,
-        List<RoomList>rooms
+        List<ReservedRoom>rooms
 ) {
-    public static ReservedRooms from(Long id, LocalDate from, LocalDate to, List<RoomList>rooms){
+    public static ReservedRooms from(Long id, LocalDate from, LocalDate to, List<ReservedRoom>rooms){
         return new ReservedRooms(id,
                 from,
                 to,

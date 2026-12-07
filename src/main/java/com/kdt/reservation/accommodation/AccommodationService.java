@@ -1,27 +1,27 @@
 package com.kdt.reservation.accommodation;
 
-import com.kdt.reservation.accommodation.dto.AccommodationCreateRequest;
-import com.kdt.reservation.accommodation.dto.AccommodationCreateResponse;
-import com.kdt.reservation.accommodation.dto.AccommodationDetailResponse;
 import com.kdt.reservation.accommodation.dto.AccommodationDetailResponse.FeatureInfo;
 import com.kdt.reservation.accommodation.dto.AccommodationDetailResponse.RoomInfo;
+import com.kdt.reservation.accommodation.dto.AccommodationDetailResponse;
 import com.kdt.reservation.accommodation.dto.AccommodationSearchCondition;
 import com.kdt.reservation.accommodation.dto.AccommodationSummaryResponse;
-import com.kdt.reservation.accommodation.dto.AccommodationUpdateRequest;
-import com.kdt.reservation.accommodation.dto.AccommodationUpdateResponse;
+import com.kdt.reservation.accommodation.dto.CreateAccommodationRequest;
+import com.kdt.reservation.accommodation.dto.CreateAccommodationResponse;
 import com.kdt.reservation.accommodation.dto.MyAccommodationResponse;
+import com.kdt.reservation.accommodation.dto.ReservedRange;
+import com.kdt.reservation.accommodation.dto.ReservedRoom;
 import com.kdt.reservation.accommodation.dto.ReservedRooms;
-import com.kdt.reservation.accommodation.dto.RoomList;
-import com.kdt.reservation.accommodation.dto.reservedRanges;
-import com.kdt.reservation.feature.Feature;
-import com.kdt.reservation.feature.FeatureTarget;
+import com.kdt.reservation.accommodation.dto.UpdateAccommodationRequest;
+import com.kdt.reservation.accommodation.dto.UpdateAccommodationResponse;
 import com.kdt.reservation.common.exception.BusinessException;
 import com.kdt.reservation.common.exception.ErrorCode;
 import com.kdt.reservation.common.response.ApiResponse;
+import com.kdt.reservation.feature.Feature;
 import com.kdt.reservation.feature.FeatureRepository;
+import com.kdt.reservation.feature.FeatureTarget;
 import com.kdt.reservation.reservation.Reservation;
 import com.kdt.reservation.reservation.ReservationRepository;
-import com.kdt.reservation.reservation.Status;
+import com.kdt.reservation.reservation.ReservationStatus;
 import com.kdt.reservation.review.ReviewService;
 import com.kdt.reservation.review.ReviewSummary;
 import com.kdt.reservation.room.Room;
@@ -74,7 +74,7 @@ public class AccommodationService {
     private final FeatureRepository featureRepository;
 
     // 날짜 조건에서 "예약이 잡혀 있다"고 보는 예약 상태 (명세 6.1)
-    private static final List<Status> ACTIVE_RESERVATION_STATUSES = List.of(Status.PENDING, Status.CONFIRMED);
+    private static final List<ReservationStatus> ACTIVE_RESERVATION_STATUSES = List.of(ReservationStatus.PENDING, ReservationStatus.CONFIRMED);
     // 편의시설 조건이 없을 때 조회문의 in (...) 자리에 넣는 값. 빈 목록은 넣을 수 없어서 쓰는 자리 채움이다.
     private static final List<Long> NO_FEATURE_IDS = List.of(-1L);
 
@@ -250,16 +250,16 @@ public class AccommodationService {
         List<Reservation> reservationList = this.reservationRepository.findByAccommodationId(accommodationId, start, end,ACTIVE_RESERVATION_STATUSES);
 
         //room마다 예약된 날짜를 묶어본다
-        ArrayList<RoomList> roomList = new ArrayList<>();
+        ArrayList<ReservedRoom> roomList = new ArrayList<>();
         for(Room room:rooms) {
-            List<reservedRanges> ranges = new ArrayList<>();
+            List<ReservedRange> ranges = new ArrayList<>();
             //room 아이디에 맞는 예약건수다 전부 add
             for (Reservation r : reservationList) {
                 if (r.getRoom().getId().equals(room.getId()))
-                    ranges.add(reservedRanges.from(r));
+                    ranges.add(ReservedRange.from(r));
             }
             //add된 ranges를 반환
-            roomList.add(new RoomList(room.getId(),room.getName(),ranges));
+            roomList.add(new ReservedRoom(room.getId(),room.getName(),ranges));
         }
         ReservedRooms dto = ReservedRooms.from(accommodationId,start,end,roomList);
         return ApiResponse.success(dto);
@@ -396,7 +396,7 @@ public class AccommodationService {
 
     // 숙소 등록 (명세 7.2, 이슈 #38). 호스트는 요청으로 받지 않고 토큰의 회원으로 저장한다.
     @Transactional
-    public AccommodationCreateResponse create(Long userId, AccommodationCreateRequest request) {
+    public CreateAccommodationResponse create(Long userId, CreateAccommodationRequest request) {
         Users host = userService.findActiveUser(userId);
         List<Feature> features = findAccommodationFeatures(request.featureIds());
 
@@ -412,12 +412,12 @@ public class AccommodationService {
 
         saveImages(accommodation, request.imageUrls());
         saveFeatures(accommodation, features);
-        return new AccommodationCreateResponse(accommodation.getId());
+        return new CreateAccommodationResponse(accommodation.getId());
     }
 
     // 숙소 수정 (명세 7.3, 이슈 #39). 보낸 필드만 바꾸고, 이미지·편의시설은 보낸 목록으로 통째로 교체한다.
     @Transactional
-    public AccommodationUpdateResponse update(Long userId, Long accommodationId, AccommodationUpdateRequest request) {
+    public UpdateAccommodationResponse update(Long userId, Long accommodationId, UpdateAccommodationRequest request) {
         // 보낸 필드가 하나도 없으면 400 (명세: 1개 이상 필요)
         if (request.isEmpty()) {
             throw new BusinessException(ErrorCode.INVALID_INPUT);
@@ -460,7 +460,7 @@ public class AccommodationService {
         List<String> imageUrls = accommodationImageRepository.findUrlsByAccommodationId(accommodationId);
         List<FeatureInfo> featureInfos = accommodationFeatureRepository.findFeaturesByAccommodationId(accommodationId)
                 .stream().map(FeatureInfo::of).toList();
-        return AccommodationUpdateResponse.of(accommodation, imageUrls, featureInfos);
+        return UpdateAccommodationResponse.of(accommodation, imageUrls, featureInfos);
     }
 
     // 숙소 삭제 (명세 7.4, 이슈 #40). soft delete 이며 소속 객실도 함께 삭제 처리한다.

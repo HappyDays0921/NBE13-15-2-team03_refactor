@@ -1,6 +1,6 @@
 package com.kdt.reservation.accommodation;
 
-import com.kdt.reservation.reservation.Status;
+import com.kdt.reservation.reservation.ReservationStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.Query;
@@ -58,7 +58,7 @@ public interface AccommodationSearchRepository extends Repository<Accommodation,
             countQuery = COUNT)
     Page<Long> searchIdsLatest(
             @Param("region") String region,
-            @Param("type") Type type,
+            @Param("type") AccommodationType type,
             @Param("featureFilter") boolean featureFilter,
             @Param("featureIds") List<Long> featureIds,
             @Param("featureCount") long featureCount,
@@ -69,7 +69,7 @@ public interface AccommodationSearchRepository extends Repository<Accommodation,
             @Param("dateFilter") boolean dateFilter,
             @Param("checkIn") LocalDate checkIn,
             @Param("checkOut") LocalDate checkOut,
-            @Param("activeStatuses") List<Status> activeStatuses,
+            @Param("activeStatuses") List<ReservationStatus> activeStatuses,
             Pageable pageable);
 
     // 최저가가 낮은 순. 판매 중인 객실이 없는 숙소(최저가 없음)는 맨 뒤로 보낸다.
@@ -78,7 +78,7 @@ public interface AccommodationSearchRepository extends Repository<Accommodation,
             countQuery = COUNT)
     Page<Long> searchIdsPriceAsc(
             @Param("region") String region,
-            @Param("type") Type type,
+            @Param("type") AccommodationType type,
             @Param("featureFilter") boolean featureFilter,
             @Param("featureIds") List<Long> featureIds,
             @Param("featureCount") long featureCount,
@@ -89,7 +89,7 @@ public interface AccommodationSearchRepository extends Repository<Accommodation,
             @Param("dateFilter") boolean dateFilter,
             @Param("checkIn") LocalDate checkIn,
             @Param("checkOut") LocalDate checkOut,
-            @Param("activeStatuses") List<Status> activeStatuses,
+            @Param("activeStatuses") List<ReservationStatus> activeStatuses,
             Pageable pageable);
 
     // 최저가가 높은 순. 판매 중인 객실이 없는 숙소는 맨 뒤로 보낸다.
@@ -98,7 +98,7 @@ public interface AccommodationSearchRepository extends Repository<Accommodation,
             countQuery = COUNT)
     Page<Long> searchIdsPriceDesc(
             @Param("region") String region,
-            @Param("type") Type type,
+            @Param("type") AccommodationType type,
             @Param("featureFilter") boolean featureFilter,
             @Param("featureIds") List<Long> featureIds,
             @Param("featureCount") long featureCount,
@@ -109,7 +109,7 @@ public interface AccommodationSearchRepository extends Repository<Accommodation,
             @Param("dateFilter") boolean dateFilter,
             @Param("checkIn") LocalDate checkIn,
             @Param("checkOut") LocalDate checkOut,
-            @Param("activeStatuses") List<Status> activeStatuses,
+            @Param("activeStatuses") List<ReservationStatus> activeStatuses,
             Pageable pageable);
 
     // 숙소별 최저가. 각 행은 [숙소 id, 최저가] 이고, 판매 중인 객실이 없는 숙소는 결과에 없다.

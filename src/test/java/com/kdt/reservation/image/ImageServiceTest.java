@@ -2,6 +2,7 @@ package com.kdt.reservation.image;
 
 import com.kdt.reservation.common.exception.BusinessException;
 import com.kdt.reservation.common.exception.ErrorCode;
+import com.kdt.reservation.image.dto.UploadImageResponse;
 import com.kdt.reservation.user.UserService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -56,7 +57,7 @@ class ImageServiceTest {
     void upload_success() {
         given(gcsImageUploader.upload(any(), any(), any())).willReturn(UPLOADED_URL);
 
-        ImageUploadResponse response = imageService.upload(1L, file("room.jpg", "image/jpeg", ImageTestFiles.JPEG));
+        UploadImageResponse response = imageService.upload(1L, file("room.jpg", "image/jpeg", ImageTestFiles.JPEG));
 
         assertThat(response.imageUrl()).isEqualTo(UPLOADED_URL);
         verify(userService).findActiveUser(1L);

@@ -2,6 +2,7 @@ package com.kdt.reservation.image;
 
 import com.kdt.reservation.common.exception.BusinessException;
 import com.kdt.reservation.common.exception.ErrorCode;
+import com.kdt.reservation.image.dto.UploadImageResponse;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -64,7 +65,7 @@ class ImageControllerTest {
     @Test
     @DisplayName("업로드 성공 시 201과 imageUrl을 돌려준다")
     void upload_success() throws Exception {
-        given(imageService.upload(eq(1L), any(MultipartFile.class))).willReturn(new ImageUploadResponse(IMAGE_URL));
+        given(imageService.upload(eq(1L), any(MultipartFile.class))).willReturn(new UploadImageResponse(IMAGE_URL));
 
         mockMvc.perform(multipart("/api/images").file(jpegPart("file")))
                 .andExpect(status().isCreated())
@@ -75,7 +76,7 @@ class ImageControllerTest {
     @Test
     @DisplayName("file 파트와 로그인한 회원 id를 서비스에 넘긴다")
     void upload_passesFileAndUserId() throws Exception {
-        given(imageService.upload(any(), any())).willReturn(new ImageUploadResponse(IMAGE_URL));
+        given(imageService.upload(any(), any())).willReturn(new UploadImageResponse(IMAGE_URL));
 
         mockMvc.perform(multipart("/api/images").file(jpegPart("file")))
                 .andExpect(status().isCreated());

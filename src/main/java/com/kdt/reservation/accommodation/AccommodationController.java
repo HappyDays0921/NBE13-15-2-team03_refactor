@@ -1,14 +1,15 @@
 package com.kdt.reservation.accommodation;
 
-import com.kdt.reservation.accommodation.dto.AccommodationCreateRequest;
-import com.kdt.reservation.accommodation.dto.AccommodationCreateResponse;
 import com.kdt.reservation.accommodation.dto.AccommodationDetailResponse;
+import com.kdt.reservation.accommodation.dto.AccommodationReviewListResponse;
 import com.kdt.reservation.accommodation.dto.AccommodationSearchCondition;
 import com.kdt.reservation.accommodation.dto.AccommodationSummaryResponse;
-import com.kdt.reservation.accommodation.dto.ReservedRooms;
-import com.kdt.reservation.accommodation.dto.AccommodationUpdateRequest;
-import com.kdt.reservation.accommodation.dto.AccommodationUpdateResponse;
+import com.kdt.reservation.accommodation.dto.CreateAccommodationRequest;
+import com.kdt.reservation.accommodation.dto.CreateAccommodationResponse;
 import com.kdt.reservation.accommodation.dto.MyAccommodationResponse;
+import com.kdt.reservation.accommodation.dto.ReservedRooms;
+import com.kdt.reservation.accommodation.dto.UpdateAccommodationRequest;
+import com.kdt.reservation.accommodation.dto.UpdateAccommodationResponse;
 import com.kdt.reservation.common.response.ApiResponse;
 import com.kdt.reservation.common.response.PageResponse;
 import com.kdt.reservation.review.ReviewService;
@@ -66,7 +67,7 @@ public class AccommodationController {
     @GetMapping
     public ApiResponse<PageResponse<AccommodationSummaryResponse>> getList(
             @RequestParam(required = false) String region,
-            @RequestParam(required = false) Type type,
+            @RequestParam(required = false) AccommodationType type,
             @RequestParam(required = false) List<Long> featureIds,
             @RequestParam(required = false) @Min(0) Integer minPrice,
             @RequestParam(required = false) @Min(0) Integer maxPrice,
@@ -101,16 +102,16 @@ public class AccommodationController {
 
     // 숙소 등록. POST /api/accommodations (명세 7.2, 권한: HOST)
     @PostMapping
-    public ApiResponse<AccommodationCreateResponse> create(@AuthenticationPrincipal Long userId,
-                                                           @Valid @RequestBody AccommodationCreateRequest request) {
+    public ApiResponse<CreateAccommodationResponse> create(@AuthenticationPrincipal Long userId,
+                                                           @Valid @RequestBody CreateAccommodationRequest request) {
         return ApiResponse.created(accommodationService.create(userId, request));
     }
 
     // 숙소 수정. PATCH /api/accommodations/{id} (명세 7.3, 권한: HOST 본인)
     @PatchMapping("/{id}")
-    public ApiResponse<AccommodationUpdateResponse> update(@AuthenticationPrincipal Long userId,
+    public ApiResponse<UpdateAccommodationResponse> update(@AuthenticationPrincipal Long userId,
                                                            @PathVariable Long id,
-                                                           @Valid @RequestBody AccommodationUpdateRequest request) {
+                                                           @Valid @RequestBody UpdateAccommodationRequest request) {
         return ApiResponse.success(accommodationService.update(userId, id, request));
     }
 

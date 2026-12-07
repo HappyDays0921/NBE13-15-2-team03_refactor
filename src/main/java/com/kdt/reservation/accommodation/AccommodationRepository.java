@@ -1,6 +1,6 @@
 package com.kdt.reservation.accommodation;
 
-import com.kdt.reservation.reservation.Status;
+import com.kdt.reservation.reservation.ReservationStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -90,6 +90,6 @@ public interface AccommodationRepository extends JpaRepository<Accommodation, Lo
               and r.check_out_date >= :today
             """)
     boolean existsActiveReservation(@Param("accommodationId") Long accommodationId,
-                                    @Param("statuses") List<Status> statuses,
+                                    @Param("statuses") List<ReservationStatus> statuses,
                                     @Param("today") LocalDate today);
 }

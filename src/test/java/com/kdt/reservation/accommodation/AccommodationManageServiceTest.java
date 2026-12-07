@@ -1,17 +1,17 @@
 package com.kdt.reservation.accommodation;
 
-import com.kdt.reservation.accommodation.dto.AccommodationCreateRequest;
-import com.kdt.reservation.accommodation.dto.AccommodationCreateResponse;
-import com.kdt.reservation.accommodation.dto.AccommodationUpdateRequest;
-import com.kdt.reservation.accommodation.dto.AccommodationUpdateResponse;
+import com.kdt.reservation.accommodation.dto.CreateAccommodationRequest;
+import com.kdt.reservation.accommodation.dto.CreateAccommodationResponse;
 import com.kdt.reservation.accommodation.dto.MyAccommodationResponse;
-import com.kdt.reservation.feature.Feature;
-import com.kdt.reservation.feature.FeatureCategory;
-import com.kdt.reservation.feature.FeatureTarget;
+import com.kdt.reservation.accommodation.dto.UpdateAccommodationRequest;
+import com.kdt.reservation.accommodation.dto.UpdateAccommodationResponse;
 import com.kdt.reservation.common.exception.BusinessException;
 import com.kdt.reservation.common.exception.ErrorCode;
+import com.kdt.reservation.feature.Feature;
+import com.kdt.reservation.feature.FeatureCategory;
 import com.kdt.reservation.feature.FeatureRepository;
-import com.kdt.reservation.reservation.Status;
+import com.kdt.reservation.feature.FeatureTarget;
+import com.kdt.reservation.reservation.ReservationStatus;
 import com.kdt.reservation.review.ReviewService;
 import com.kdt.reservation.room.RoomFeatureRepository;
 import com.kdt.reservation.room.RoomImageRepository;
@@ -54,7 +54,7 @@ class AccommodationManageServiceTest {
     private static final Long HOST_ID = 7L;
     private static final Long OTHER_HOST_ID = 8L;
     private static final Long ACCOMMODATION_ID = 12L;
-    private static final List<Status> ACTIVE_STATUSES = List.of(Status.PENDING, Status.CONFIRMED);
+    private static final List<ReservationStatus> ACTIVE_STATUSES = List.of(ReservationStatus.PENDING, ReservationStatus.CONFIRMED);
 
     @Mock
     private AccommodationRepository accommodationRepository;
@@ -143,12 +143,12 @@ class AccommodationManageServiceTest {
             saved.setId(ACCOMMODATION_ID);
             return saved;
         });
-        AccommodationCreateRequest request = new AccommodationCreateRequest(
-                "  해운대 오션뷰 호텔  ", "해변까지 걸어서 3분 거리입니다.", Type.HOTEL, Region.BUSAN,
+        CreateAccommodationRequest request = new CreateAccommodationRequest(
+                "  해운대 오션뷰 호텔  ", "해변까지 걸어서 3분 거리입니다.", AccommodationType.HOTEL, Region.BUSAN,
                 "부산 해운대구 해운대해변로 100", "본관",
                 List.of("/images/first.jpg", "/images/second.jpg"), List.of(1L, 2L));
 
-        AccommodationCreateResponse response = accommodationService.create(HOST_ID, request);
+        CreateAccommodationResponse response = accommodationService.create(HOST_ID, request);
 
         assertThat(response.accommodationId()).isEqualTo(ACCOMMODATION_ID);
 
@@ -157,7 +157,7 @@ class AccommodationManageServiceTest {
         assertThat(saved.getUser()).isSameAs(host);
         assertThat(saved.getName()).isEqualTo("해운대 오션뷰 호텔");
         assertThat(saved.getDescription()).isEqualTo("해변까지 걸어서 3분 거리입니다.");
-        assertThat(saved.getType()).isEqualTo(Type.HOTEL);
+        assertThat(saved.getType()).isEqualTo(AccommodationType.HOTEL);
         assertThat(saved.getRegion()).isEqualTo("BUSAN");
         assertThat(saved.getAddress()).isEqualTo("부산 해운대구 해운대해변로 100");
         assertThat(saved.getAddress_detail()).isEqualTo("본관");
@@ -176,8 +176,8 @@ class AccommodationManageServiceTest {
     @DisplayName("이미지와 편의시설 없이 등록하면 숙소만 저장한다")
     void create_withoutImagesAndFeatures() {
         given(userService.findActiveUser(HOST_ID)).willReturn(mock(Users.class));
-        AccommodationCreateRequest request = new AccommodationCreateRequest(
-                "해운대 오션뷰 호텔", null, Type.HOTEL, Region.BUSAN,
+        CreateAccommodationRequest request = new CreateAccommodationRequest(
+                "해운대 오션뷰 호텔", null, AccommodationType.HOTEL, Region.BUSAN,
                 "부산 해운대구 해운대해변로 100", "본관", null, null);
 
         accommodationService.create(HOST_ID, request);
@@ -192,8 +192,8 @@ class AccommodationManageServiceTest {
     void create_roomFeature() {
         given(userService.findActiveUser(HOST_ID)).willReturn(mock(Users.class));
         given(featureRepository.findAllById(List.of(21L))).willReturn(List.of(feature(21L, FeatureTarget.ROOM)));
-        AccommodationCreateRequest request = new AccommodationCreateRequest(
-                "해운대 오션뷰 호텔", null, Type.HOTEL, Region.BUSAN,
+        CreateAccommodationRequest request = new CreateAccommodationRequest(
+                "해운대 오션뷰 호텔", null, AccommodationType.HOTEL, Region.BUSAN,
                 "부산 해운대구 해운대해변로 100", "본관", null, List.of(21L));
 
         assertThatThrownBy(() -> accommodationService.create(HOST_ID, request))
@@ -208,7 +208,7 @@ class AccommodationManageServiceTest {
     @Test
     @DisplayName("보낸 필드가 하나도 없으면 INVALID_INPUT을 던진다")
     void update_empty() {
-        AccommodationUpdateRequest request = new AccommodationUpdateRequest(
+        UpdateAccommodationRequest request = new UpdateAccommodationRequest(
                 null, null, null, null, null, null, null, null);
 
         assertThatThrownBy(() -> accommodationService.update(HOST_ID, ACCOMMODATION_ID, request))
@@ -254,7 +254,7 @@ class AccommodationManageServiceTest {
         given(accommodationFeatureRepository.findFeaturesByAccommodationId(ACCOMMODATION_ID))
                 .willReturn(List.of(parking));
 
-        AccommodationUpdateResponse response =
+        UpdateAccommodationResponse response =
                 accommodationService.update(HOST_ID, ACCOMMODATION_ID, nameOnly("해운대 오션뷰 호텔 신관"));
 
         assertThat(response.accommodationId()).isEqualTo(ACCOMMODATION_ID);
@@ -277,7 +277,7 @@ class AccommodationManageServiceTest {
     void update_replaceImagesAndClearFeatures() {
         Accommodation accommodation = accommodation(ACCOMMODATION_ID, HOST_ID);
         given(accommodationRepository.findActiveById(ACCOMMODATION_ID)).willReturn(Optional.of(accommodation));
-        AccommodationUpdateRequest request = new AccommodationUpdateRequest(
+        UpdateAccommodationRequest request = new UpdateAccommodationRequest(
                 null, null, null, Region.JEJU, null, null, List.of("/images/new.jpg"), List.of());
 
         accommodationService.update(HOST_ID, ACCOMMODATION_ID, request);
@@ -337,8 +337,8 @@ class AccommodationManageServiceTest {
         assertThat(accommodation.getDeleted_at()).isEqualTo(deletedAtCaptor.getValue());
     }
 
-    private AccommodationUpdateRequest nameOnly(String name) {
-        return new AccommodationUpdateRequest(name, null, null, null, null, null, null, null);
+    private UpdateAccommodationRequest nameOnly(String name) {
+        return new UpdateAccommodationRequest(name, null, null, null, null, null, null, null);
     }
 
     // hostId 가 등록한 숙소
@@ -350,7 +350,7 @@ class AccommodationManageServiceTest {
         accommodation.setId(id);
         accommodation.setUser(host);
         accommodation.setName("해운대 오션뷰 호텔");
-        accommodation.setType(Type.HOTEL);
+        accommodation.setType(AccommodationType.HOTEL);
         accommodation.setRegion("BUSAN");
         accommodation.setAddress("부산 해운대구 해운대해변로 100");
         accommodation.setAddress_detail("본관");

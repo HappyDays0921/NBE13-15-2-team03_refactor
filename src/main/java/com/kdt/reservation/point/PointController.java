@@ -2,6 +2,8 @@ package com.kdt.reservation.point;
 
 import com.kdt.reservation.common.response.ApiResponse;
 import com.kdt.reservation.common.response.PageResponse;
+import com.kdt.reservation.point.dto.PointHistoryResponse;
+import com.kdt.reservation.point.dto.PointResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;

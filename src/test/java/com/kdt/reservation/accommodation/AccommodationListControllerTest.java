@@ -57,11 +57,11 @@ class AccommodationListControllerTest {
     @DisplayName("목록 조회 성공 시 200과 숙소 페이지를 돌려준다")
     void getList_success() throws Exception {
         AccommodationSummaryResponse hotel = new AccommodationSummaryResponse(
-                12L, "해운대 오션뷰 호텔", Type.HOTEL, "BUSAN", "부산 해운대구 해운대해변로 100",
+                12L, "해운대 오션뷰 호텔", AccommodationType.HOTEL, "BUSAN", "부산 해운대구 해운대해변로 100",
                 "/images/2026/11/a1b2c3.jpg", 89000, 4.5, 37);
         // 이미지와 판매 중인 객실이 없는 숙소: thumbnailUrl, minPrice 가 null 로 나가야 한다
         AccommodationSummaryResponse empty = new AccommodationSummaryResponse(
-                13L, "새로 등록한 펜션", Type.PENSION, "GANGWON", "강원 강릉시 경포로 1",
+                13L, "새로 등록한 펜션", AccommodationType.PENSION, "GANGWON", "강원 강릉시 경포로 1",
                 null, null, 0.0, 0);
         given(accommodationService.getList(any(), any())).willReturn(page(List.of(hotel, empty), 0, 20, 2));
 
@@ -136,7 +136,7 @@ class AccommodationListControllerTest {
         verify(accommodationService).getList(conditionCaptor.capture(), pageableCaptor.capture());
 
         assertThat(conditionCaptor.getValue()).isEqualTo(new AccommodationSearchCondition(
-                "BUSAN", Type.HOTEL, List.of(1L, 2L), 50000, 200000, 2,
+                "BUSAN", AccommodationType.HOTEL, List.of(1L, 2L), 50000, 200000, 2,
                 LocalDate.of(2026, 12, 24), LocalDate.of(2026, 12, 26), AccommodationSort.PRICE_ASC));
         assertThat(pageableCaptor.getValue().getPageNumber()).isEqualTo(1);
         assertThat(pageableCaptor.getValue().getPageSize()).isEqualTo(10);

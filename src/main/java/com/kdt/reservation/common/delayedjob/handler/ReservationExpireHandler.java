@@ -4,7 +4,7 @@ import com.kdt.reservation.common.delayedjob.DelayedJobHandler;
 import com.kdt.reservation.common.delayedjob.JobType;
 import com.kdt.reservation.reservation.Reservation;
 import com.kdt.reservation.reservation.ReservationRepository;
-import com.kdt.reservation.reservation.Status;
+import com.kdt.reservation.reservation.ReservationStatus;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -33,11 +33,11 @@ public class ReservationExpireHandler implements DelayedJobHandler {
             return;
         }
 
-        if(reservation.getStatus() != Status.PENDING){
+        if(reservation.getStatus() != ReservationStatus.PENDING){
             log.error("reservation Status mismatch");
             return;
         }
 
-        reservation.setStatus(Status.FAILED);
+        reservation.setStatus(ReservationStatus.FAILED);
     }
 }

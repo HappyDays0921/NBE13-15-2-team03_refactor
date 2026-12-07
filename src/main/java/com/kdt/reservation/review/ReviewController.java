@@ -2,6 +2,11 @@ package com.kdt.reservation.review;
 
 import com.kdt.reservation.common.response.ApiResponse;
 import com.kdt.reservation.common.response.PageResponse;
+import com.kdt.reservation.review.dto.CreateReviewRequest;
+import com.kdt.reservation.review.dto.CreateReviewResponse;
+import com.kdt.reservation.review.dto.MyReviewResponse;
+import com.kdt.reservation.review.dto.UpdateReviewRequest;
+import com.kdt.reservation.review.dto.UpdateReviewResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;

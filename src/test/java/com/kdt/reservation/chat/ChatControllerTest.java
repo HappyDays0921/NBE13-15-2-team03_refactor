@@ -1,7 +1,7 @@
 package com.kdt.reservation.chat;
 
-import com.kdt.reservation.chat.dto.ChatRoomOpenRequest;
-import com.kdt.reservation.chat.dto.ChatRoomOpenResponse;
+import com.kdt.reservation.chat.dto.OpenChatRoomRequest;
+import com.kdt.reservation.chat.dto.OpenChatRoomResponse;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -52,7 +52,7 @@ class ChatControllerTest {
     @Test
     @DisplayName("문의하기: 새로 만들었으면 201")
     void open_created() throws Exception {
-        given(chatService.open(eq(5L), any(ChatRoomOpenRequest.class))).willReturn(new ChatRoomOpenResponse(10L, true));
+        given(chatService.open(eq(5L), any(OpenChatRoomRequest.class))).willReturn(new OpenChatRoomResponse(10L, true));
 
         mockMvc.perform(post("/api/chat-rooms")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -67,7 +67,7 @@ class ChatControllerTest {
     @Test
     @DisplayName("문의하기: 이미 있던 방이면 200")
     void open_existing() throws Exception {
-        given(chatService.open(eq(5L), any(ChatRoomOpenRequest.class))).willReturn(new ChatRoomOpenResponse(10L, false));
+        given(chatService.open(eq(5L), any(OpenChatRoomRequest.class))).willReturn(new OpenChatRoomResponse(10L, false));
 
         mockMvc.perform(post("/api/chat-rooms")
                         .contentType(MediaType.APPLICATION_JSON)

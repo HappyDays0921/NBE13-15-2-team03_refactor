@@ -39,7 +39,7 @@ public class Reservation {
     private int total_price;
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
-    private Status status;
+    private ReservationStatus status;
     @Column(name = "check_in_date",nullable = false)
     private LocalDate check_in_date;
     @Column(name = "check_out_date",nullable = false)
@@ -50,7 +50,7 @@ public class Reservation {
     @Column(name = "cancelled_at")
     private LocalDateTime cancelled_at;
 
-    public Reservation(Users user, Room room, int guest_count, int total_price, Status status,
+    public Reservation(Users user, Room room, int guest_count, int total_price, ReservationStatus status,
                        LocalDate check_in_date, LocalDate check_out_date, LocalDateTime created_at) {
         this.user = user;
         this.room = room;

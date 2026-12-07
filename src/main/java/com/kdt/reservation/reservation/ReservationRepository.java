@@ -33,7 +33,7 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
     )
     Page<Reservation> findReservationList(@Param("accommodationid") Long accommodationId,
                                           @Param("roomid") Long roomId,
-                                          @Param("status")Status status,
+                                          @Param("status")ReservationStatus status,
                                           Pageable pageable);
 
     @Query(value = "SELECT r FROM Reservation r JOIN FETCH r.room p JOIN FETCH p.accommodation " +
@@ -42,7 +42,7 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
             countQuery = "SELECT count(r) FROM Reservation r WHERE r.user.id =:userId " +
                     "AND (:status is null or r.status = :status)")
     Page<Reservation> findAllByUserId(@Param("userId") Long userId,
-                                      @Param("status") Status status,
+                                      @Param("status") ReservationStatus status,
                                       Pageable pageable);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
@@ -62,7 +62,7 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
     List<Reservation> findByAccommodationId(@Param("accommodationId")Long accommodationId,
                                             @Param("from")LocalDate from,
                                             @Param("to")LocalDate to,
-                                            @Param("statuses") List<Status> statuses);
+                                            @Param("statuses") List<ReservationStatus> statuses);
 
 
     /**
@@ -83,7 +83,7 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
               and r.check_out_date >= :today
             """)
     boolean existsActiveByGuestId(@Param("userId") Long userId,
-                                  @Param("statuses") List<Status> statuses,
+                                  @Param("statuses") List<ReservationStatus> statuses,
                                   @Param("today") LocalDate today);
 
     /**
@@ -103,7 +103,7 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
               and r.check_out_date >= :today
             """)
     boolean existsActiveByHostId(@Param("hostId") Long hostId,
-                                 @Param("statuses") List<Status> statuses,
+                                 @Param("statuses") List<ReservationStatus> statuses,
                                  @Param("today") LocalDate today);
 
     /**
@@ -120,7 +120,7 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
     // 기준 시각 이전에 생성된 PENDING 예약의 ID를 조회한다
     @Query("""
             select r.id from Reservation r
-            where r.status = com.kdt.reservation.reservation.Status.PENDING
+            where r.status = com.kdt.reservation.reservation.ReservationStatus.PENDING
             and r.created_at < :threshold
             """)
     List<Long> findExpiredPendingIds(@Param("threshold") LocalDateTime threshold);
@@ -128,7 +128,7 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
     // 체크아웃이 지났고 적립 내역이 없는 CONFIRMED 예약을 조회한다
     @Query("""
             select r from Reservation r
-            where r.status = com.kdt.reservation.reservation.Status.CONFIRMED
+            where r.status = com.kdt.reservation.reservation.ReservationStatus.CONFIRMED
             and r.check_out_date < :today
             and not exists (
                         select 1 from PointHistory ph

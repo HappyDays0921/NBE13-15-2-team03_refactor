@@ -4,6 +4,7 @@ import com.kdt.reservation.accommodation.Accommodation;
 import com.kdt.reservation.common.exception.BusinessException;
 import com.kdt.reservation.common.exception.ErrorCode;
 import com.kdt.reservation.hostblock.HostBlockService;
+import com.kdt.reservation.reservation.dto.CreateReservationRequest;
 import com.kdt.reservation.review.ReviewRepository;
 import com.kdt.reservation.room.Room;
 import com.kdt.reservation.room.RoomRepository;

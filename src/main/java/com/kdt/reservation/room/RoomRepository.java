@@ -1,6 +1,6 @@
 package com.kdt.reservation.room;
 
-import com.kdt.reservation.reservation.Status;
+import com.kdt.reservation.reservation.ReservationStatus;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -93,7 +93,7 @@ public interface RoomRepository extends JpaRepository<Room,Long> {
               and r.check_out_date >= :today
             """)
     boolean existsActiveReservation(@Param("roomId") Long roomId,
-                                    @Param("statuses") List<Status> statuses,
+                                    @Param("statuses") List<ReservationStatus> statuses,
                                     @Param("today") LocalDate today);
 
 

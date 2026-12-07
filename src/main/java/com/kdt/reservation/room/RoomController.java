@@ -1,10 +1,10 @@
 package com.kdt.reservation.room;
 
 import com.kdt.reservation.common.response.ApiResponse;
-import com.kdt.reservation.room.dto.RoomCreateRequest;
-import com.kdt.reservation.room.dto.RoomCreateResponse;
-import com.kdt.reservation.room.dto.RoomUpdateRequest;
-import com.kdt.reservation.room.dto.RoomUpdateResponse;
+import com.kdt.reservation.room.dto.CreateRoomRequest;
+import com.kdt.reservation.room.dto.CreateRoomResponse;
+import com.kdt.reservation.room.dto.UpdateRoomRequest;
+import com.kdt.reservation.room.dto.UpdateRoomResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -25,17 +25,17 @@ public class RoomController {
 
     // 8.1 객실 등록. 경로의 id 는 객실을 추가할 숙소의 id 다.
     @PostMapping("/api/accommodations/{id}/rooms")
-    public ApiResponse<RoomCreateResponse> create(@AuthenticationPrincipal Long userId,
+    public ApiResponse<CreateRoomResponse> create(@AuthenticationPrincipal Long userId,
                                                   @PathVariable Long id,
-                                                  @Valid @RequestBody RoomCreateRequest request) {
+                                                  @Valid @RequestBody CreateRoomRequest request) {
         return ApiResponse.created(roomService.create(userId, id, request));
     }
 
     // 8.2 객실 수정·판매 중지
     @PatchMapping("/api/rooms/{roomId}")
-    public ApiResponse<RoomUpdateResponse> update(@AuthenticationPrincipal Long userId,
+    public ApiResponse<UpdateRoomResponse> update(@AuthenticationPrincipal Long userId,
                                                   @PathVariable Long roomId,
-                                                  @Valid @RequestBody RoomUpdateRequest request) {
+                                                  @Valid @RequestBody UpdateRoomRequest request) {
         return ApiResponse.success(roomService.update(userId, roomId, request));
     }
 

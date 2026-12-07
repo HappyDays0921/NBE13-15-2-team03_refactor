@@ -2,6 +2,8 @@ package com.kdt.reservation.point;
 
 import com.kdt.reservation.common.exception.BusinessException;
 import com.kdt.reservation.common.exception.ErrorCode;
+import com.kdt.reservation.point.dto.PointHistoryResponse;
+import com.kdt.reservation.point.dto.PointResponse;
 import com.kdt.reservation.reservation.Reservation;
 import com.kdt.reservation.user.UserService;
 import com.kdt.reservation.user.Users;

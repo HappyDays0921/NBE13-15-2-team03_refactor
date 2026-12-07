@@ -111,7 +111,7 @@ class ChatServiceTest {
         given(chatRoomRepository.findByAccommodationAndGuest(ACCOMMODATION_ID, GUEST_ID)).willReturn(Optional.empty());
         given(chatRoomRepository.saveAndFlush(any(ChatRoom.class))).willReturn(room);
 
-        ChatRoomOpenResponse response = chatService.open(GUEST_ID, new ChatRoomOpenRequest(ACCOMMODATION_ID));
+        OpenChatRoomResponse response = chatService.open(GUEST_ID, new OpenChatRoomRequest(ACCOMMODATION_ID));
 
         assertThat(response.roomId()).isEqualTo(ROOM_ID);
         assertThat(response.created()).isTrue();
@@ -124,7 +124,7 @@ class ChatServiceTest {
         given(accommodationRepository.findActiveById(ACCOMMODATION_ID)).willReturn(Optional.of(accommodation));
         given(chatRoomRepository.findByAccommodationAndGuest(ACCOMMODATION_ID, GUEST_ID)).willReturn(Optional.of(room));
 
-        ChatRoomOpenResponse response = chatService.open(GUEST_ID, new ChatRoomOpenRequest(ACCOMMODATION_ID));
+        OpenChatRoomResponse response = chatService.open(GUEST_ID, new OpenChatRoomRequest(ACCOMMODATION_ID));
 
         assertThat(response.created()).isFalse();
         verify(chatRoomRepository, never()).saveAndFlush(any());
@@ -141,7 +141,7 @@ class ChatServiceTest {
         given(chatRoomRepository.saveAndFlush(any(ChatRoom.class)))
                 .willThrow(new DataIntegrityViolationException("uk_chat_room"));
 
-        ChatRoomOpenResponse response = chatService.open(GUEST_ID, new ChatRoomOpenRequest(ACCOMMODATION_ID));
+        OpenChatRoomResponse response = chatService.open(GUEST_ID, new OpenChatRoomRequest(ACCOMMODATION_ID));
 
         assertThat(response.roomId()).isEqualTo(ROOM_ID);
         assertThat(response.created()).isFalse();
@@ -154,7 +154,7 @@ class ChatServiceTest {
         given(accommodationRepository.findActiveById(ACCOMMODATION_ID)).willReturn(Optional.of(accommodation));
         given(hostBlockService.isBlocked(HOST_ID, GUEST_ID)).willReturn(true);
 
-        assertThatThrownBy(() -> chatService.open(GUEST_ID, new ChatRoomOpenRequest(ACCOMMODATION_ID)))
+        assertThatThrownBy(() -> chatService.open(GUEST_ID, new OpenChatRoomRequest(ACCOMMODATION_ID)))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.CHAT_NOT_ALLOWED);
     }
@@ -165,7 +165,7 @@ class ChatServiceTest {
         given(userService.findActiveUser(GUEST_ID)).willReturn(guest);
         given(accommodationRepository.findActiveById(ACCOMMODATION_ID)).willReturn(Optional.empty());
 
-        assertThatThrownBy(() -> chatService.open(GUEST_ID, new ChatRoomOpenRequest(ACCOMMODATION_ID)))
+        assertThatThrownBy(() -> chatService.open(GUEST_ID, new OpenChatRoomRequest(ACCOMMODATION_ID)))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.ACCOMMODATION_NOT_FOUND);
     }
@@ -302,7 +302,7 @@ class ChatServiceTest {
             return saved;
         });
 
-        ChatMessageResponse response = chatService.send(GUEST_ID, ROOM_ID, new ChatMessageSendRequest("  주차 가능한가요?  "));
+        ChatMessageResponse response = chatService.send(GUEST_ID, ROOM_ID, new SendChatMessageRequest("  주차 가능한가요?  "));
 
         assertThat(response.content()).isEqualTo("주차 가능한가요?");
         verify(chatRoomRepository).updateLastMessage(ROOM_ID, "주차 가능한가요?", sentAt);
@@ -327,7 +327,7 @@ class ChatServiceTest {
             return saved;
         });
 
-        chatService.send(HOST_ID, ROOM_ID, new ChatMessageSendRequest("네 가능합니다"));
+        chatService.send(HOST_ID, ROOM_ID, new SendChatMessageRequest("네 가능합니다"));
 
         verify(chatRoomRepository).updateHostLastRead(ROOM_ID, 121L);
         verify(hostBlockService, never()).isBlocked(anyLong(), anyLong());
@@ -339,7 +339,7 @@ class ChatServiceTest {
         given(chatRoomRepository.findWithMembersById(ROOM_ID)).willReturn(Optional.of(room));
         given(hostBlockService.isBlocked(HOST_ID, GUEST_ID)).willReturn(true);
 
-        assertThatThrownBy(() -> chatService.send(GUEST_ID, ROOM_ID, new ChatMessageSendRequest("안녕하세요")))
+        assertThatThrownBy(() -> chatService.send(GUEST_ID, ROOM_ID, new SendChatMessageRequest("안녕하세요")))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.CHAT_NOT_ALLOWED);
         verify(chatMessageRepository, never()).save(any());
@@ -352,7 +352,7 @@ class ChatServiceTest {
         accommodation.setDeleted_at(LocalDateTime.now());
         given(chatRoomRepository.findWithMembersById(ROOM_ID)).willReturn(Optional.of(room));
 
-        assertThatThrownBy(() -> chatService.send(GUEST_ID, ROOM_ID, new ChatMessageSendRequest("안녕하세요")))
+        assertThatThrownBy(() -> chatService.send(GUEST_ID, ROOM_ID, new SendChatMessageRequest("안녕하세요")))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.CHAT_ROOM_CLOSED);
     }
@@ -363,7 +363,7 @@ class ChatServiceTest {
         host.withdraw();
         given(chatRoomRepository.findWithMembersById(ROOM_ID)).willReturn(Optional.of(room));
 
-        assertThatThrownBy(() -> chatService.send(GUEST_ID, ROOM_ID, new ChatMessageSendRequest("안녕하세요")))
+        assertThatThrownBy(() -> chatService.send(GUEST_ID, ROOM_ID, new SendChatMessageRequest("안녕하세요")))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.CHAT_ROOM_CLOSED);
     }
@@ -376,7 +376,7 @@ class ChatServiceTest {
         given(chatRoomRepository.findWithMembersById(ROOM_ID)).willReturn(Optional.of(room));
         given(chatMessageRepository.existsInRoom(120L, ROOM_ID)).willReturn(true);
 
-        chatService.read(GUEST_ID, ROOM_ID, new ChatReadRequest(120L));
+        chatService.read(GUEST_ID, ROOM_ID, new ReadChatRequest(120L));
 
         verify(chatRoomRepository).updateGuestLastRead(ROOM_ID, 120L);
     }
@@ -387,7 +387,7 @@ class ChatServiceTest {
         given(chatRoomRepository.findWithMembersById(ROOM_ID)).willReturn(Optional.of(room));
         given(chatMessageRepository.existsInRoom(999L, ROOM_ID)).willReturn(false);
 
-        assertThatThrownBy(() -> chatService.read(GUEST_ID, ROOM_ID, new ChatReadRequest(999L)))
+        assertThatThrownBy(() -> chatService.read(GUEST_ID, ROOM_ID, new ReadChatRequest(999L)))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.INVALID_INPUT);
         verify(chatRoomRepository, never()).updateGuestLastRead(any(), any());

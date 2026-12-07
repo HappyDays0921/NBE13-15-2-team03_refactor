@@ -1,7 +1,7 @@
 package com.kdt.reservation.accommodation.dto;
 
 import com.kdt.reservation.accommodation.AccommodationSort;
-import com.kdt.reservation.accommodation.Type;
+import com.kdt.reservation.accommodation.AccommodationType;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -9,7 +9,7 @@ import java.util.List;
 // 숙소 목록 조회의 검색 조건 (명세 6.1). 보내지 않은 조건은 null 이다.
 public record AccommodationSearchCondition(
         String region,
-        Type type,
+        AccommodationType type,
         List<Long> featureIds,
         Integer minPrice,
         Integer maxPrice,

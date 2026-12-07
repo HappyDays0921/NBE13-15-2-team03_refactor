@@ -9,7 +9,7 @@ import com.kdt.reservation.point.PointService;
 import com.kdt.reservation.point.PointType;
 import com.kdt.reservation.reservation.Reservation;
 import com.kdt.reservation.reservation.ReservationRepository;
-import com.kdt.reservation.reservation.Status;
+import com.kdt.reservation.reservation.ReservationStatus;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -46,7 +46,7 @@ public class PointEarnHandler implements DelayedJobHandler {
 
         Long userId = reservation.getUser().getId();
         LocalDate checkOutDate = reservation.getCheck_out_date();
-        Status status = reservation.getStatus();
+        ReservationStatus status = reservation.getStatus();
 
         boolean alreadyEarn = this.pointHistoryRepository
                 .existsByReservationIdAndPointType(reservation.getId(), PointType.EARN);
@@ -56,7 +56,7 @@ public class PointEarnHandler implements DelayedJobHandler {
         }
 
         //다시한번 Status가 confirmed인지 확인
-        if(status != Status.CONFIRMED){
+        if(status != ReservationStatus.CONFIRMED){
             log.warn("reservation Status mismatch");
             return;
         }

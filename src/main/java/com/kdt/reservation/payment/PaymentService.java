@@ -3,10 +3,13 @@ package com.kdt.reservation.payment;
 import com.kdt.reservation.common.exception.BusinessException;
 import com.kdt.reservation.common.exception.ErrorCode;
 import com.kdt.reservation.common.response.ApiResponse;
+import com.kdt.reservation.payment.dto.PaymentListResponse;
+import com.kdt.reservation.payment.dto.PaymentRequest;
+import com.kdt.reservation.payment.dto.PaymentResponse;
 import com.kdt.reservation.point.*;
 import com.kdt.reservation.reservation.Reservation;
 import com.kdt.reservation.reservation.ReservationRepository;
-import com.kdt.reservation.reservation.Status;
+import com.kdt.reservation.reservation.ReservationStatus;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -38,7 +41,7 @@ public class PaymentService {
         if(!reservation.getUser().getId().equals(userId))
             throw new BusinessException(ErrorCode.RESERVATION_ACCESS_DENIED);
         //상태가 PENDING이 아닌경우 409 RESERVATION_NOT_PAYABLE
-        if(!reservation.getStatus().equals(Status.PENDING))
+        if(!reservation.getStatus().equals(ReservationStatus.PENDING))
             throw new BusinessException(ErrorCode.RESERVATION_NOT_PAYABLE);
 
         //2.request.usePoint를 보고 포인트를 얼마 사용할것인지 파악한다
@@ -55,7 +58,7 @@ public class PaymentService {
         //10분이 지나 Reservation 무효화 및 Payment 무효화(기록을 위하여 저장)
         Long minutes = ChronoUnit.MINUTES.between(createdAt,paidAt);
         if(minutes>Reservation.PAYMENT_TIMEOUT.toMinutes()){
-            reservation.setStatus(Status.FAILED);
+            reservation.setStatus(ReservationStatus.FAILED);
             Payment payment = new Payment(
                     reservation,
                     request.method(),
@@ -78,7 +81,7 @@ public class PaymentService {
                 paidAt);
         this.paymentRepository.save(payment);
         //예약을 CONFIRMED로 저장
-        reservation.setStatus(Status.CONFIRMED);
+        reservation.setStatus(ReservationStatus.CONFIRMED);
 
         eventPublisher.publishEvent(new PaymentCompletedEvent(reservation.getId(), reservation.getCheck_out_date()));
 
