@@ -118,7 +118,7 @@ public class PaymentService {
         if(usePoint ==0)
             return totalPrice;
         //PointService.use를 사용하여 pointHistory를 갱신하고 Point 테이블에서 사용된 포인트만큼 차감시킨다
-        Point use = pointService.use(reservation, usePoint);
+        pointService.use(reservation, usePoint);
         return totalPrice-usePoint;
     }
 

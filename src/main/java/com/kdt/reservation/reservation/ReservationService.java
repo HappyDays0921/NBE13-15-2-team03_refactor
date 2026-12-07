@@ -102,7 +102,7 @@ public class ReservationService {
     @Transactional(readOnly = true)
     public ApiResponse<PageResponse<MyReservationListResponse>> findMyReservations(Long userId, Status status, Pageable pageable) {
         //내 예약이 존재 하는지 먼저 확인, 없으면 일단 401 UNAUTHORIZED
-        Users user = this.userRepository.findById(userId)
+        this.userRepository.findById(userId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
         //status가 null인경우
         //if(status == null)
@@ -182,7 +182,7 @@ public class ReservationService {
 
             //refund 메서드를 통해서 히스토리에 REFUND ENUM으로 기록하고
             //getBalance+(사용한 포인트) 작업까지 한다.
-            Point refund = this.pointService.refund(reservation);
+            this.pointService.refund(reservation);
             //히스토리에 저장한 amount(포인트 사용/적립/리펀드 액수를 가져오기 위해
             PointHistory pointHistory = this.pointHistoryRepository.
                     findByReservationIdAndPointType(reservationId, PointType.REFUND).orElse(null);

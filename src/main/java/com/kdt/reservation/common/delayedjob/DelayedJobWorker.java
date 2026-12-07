@@ -4,7 +4,6 @@ import com.kdt.reservation.common.exception.BusinessException;
 import com.kdt.reservation.common.exception.ErrorCode;
 
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -26,7 +25,6 @@ import java.util.concurrent.ScheduledFuture;
 //이거는 워커가 없으면 직접 호출할때만 schedule 되거나 cancel되기에 일반 메서드랑 같게 동작한다
 //워커를 통해 가장 빠른 작업시각을 알아내 시간을 맞춰 그 시각이 지나면 핸들러에 넘기고 끝나면 다시 가장 빠른 작업을 알아내 시간을 맞춘다
 
-@Slf4j
 @Component
 @RequiredArgsConstructor
 public class DelayedJobWorker {

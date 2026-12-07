@@ -5,14 +5,12 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "payment")
 @NoArgsConstructor
-@EntityListeners(AuditingEntityListener.class)
 @Getter
 @Setter
 public class Payment {
@@ -30,7 +28,6 @@ public class Payment {
     private PayStatus payStatus;
     @Column(nullable = false)
     private int amount;
-    //@CreatedDate
     @Column(name = "created_at",nullable = false)
     private LocalDateTime created_at;
     @Column(name = "paid_at")

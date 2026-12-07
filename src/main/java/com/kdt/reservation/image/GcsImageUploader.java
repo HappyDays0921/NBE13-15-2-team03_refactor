@@ -6,7 +6,6 @@ import com.google.cloud.storage.StorageException;
 import com.kdt.reservation.common.exception.BusinessException;
 import com.kdt.reservation.common.exception.ErrorCode;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -18,12 +17,10 @@ public class GcsImageUploader {
     private final Storage storage;
     private final String bucket;
 
-    @Autowired
     public GcsImageUploader(Storage storage, @Value("${kdt.gcs.bucket}") String bucket) {
         this.storage = storage;
         this.bucket = bucket;
     }
-
 
     public String upload(String objectName, String contentType, byte[] bytes) {
         try {
